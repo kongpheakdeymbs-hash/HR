@@ -1,0 +1,306 @@
+// Luang Mè Hospital HR system: Node.js (Express) + MySQL API
+'use strict';
+require('dotenv').config();
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const express = require('express');
+const session = require('express-session');
+const MySQLStore = require('express-mysql-session')(session);
+const mysql = require('mysql2/promise');
+const bcrypt = require('bcryptjs');
+const multer = require('multer');
+const helmet = require('helmet');
+const { rateLimit } = require('express-rate-limit');
+
+const env = process.env;
+const PORT = +env.PORT || 3000;
+const UPLOAD_DIR = path.join(__dirname, 'uploads');
+const MAX_MB = +env.MAX_UPLOAD_MB || 10;
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+const dbOpts = {
+  host: env.DB_HOST || '127.0.0.1', port: +env.DB_PORT || 3306,
+  user: env.DB_USER || 'root', password: env.DB_PASS || '', database: env.DB_NAME || 'luangme_hr',
+  charset: 'utf8mb4', dateStrings: true, connectionLimit: 10,
+};
+const pool = mysql.createPool(dbOpts);
+
+/* ---------- field maps: JSON key => column ---------- */
+const MAIN = {staffNo:'staff_no',civilId:'civil_id',nid:'nid',lastKh:'last_kh',firstKh:'first_kh',lastEn:'last_en',firstEn:'first_en',
+  gender:'gender',dob:'dob',nationality:'nationality',marital:'marital',phone:'phone',email:'email',type:'type',dept:'dept',position:'position',
+  startDate:'start_date',license:'license',pob:'pob',address:'address',permAddress:'perm_address',photo:'photo',
+  fa_name:'fa_name',fa_nameEn:'fa_name_en',fa_dob:'fa_dob',fa_nationality:'fa_nationality',fa_job:'fa_job',fa_alive:'fa_alive',fa_phone:'fa_phone',fa_pob:'fa_pob',
+  mo_name:'mo_name',mo_nameEn:'mo_name_en',mo_dob:'mo_dob',mo_nationality:'mo_nationality',mo_job:'mo_job',mo_alive:'mo_alive',mo_phone:'mo_phone',mo_pob:'mo_pob',
+  sp_name:'sp_name',sp_nameEn:'sp_name_en',sp_marriageNo:'sp_marriage_no',sp_nid:'sp_nid',sp_dob:'sp_dob',sp_nationality:'sp_nationality',sp_job:'sp_job',sp_workplace:'sp_workplace',sp_phone:'sp_phone',sp_alive:'sp_alive',sp_pob:'sp_pob',sp_address:'sp_address'};
+const LISTS = {
+  children:['staff_children',{name:'name',nameEn:'name_en',birthCert:'birth_cert',nid:'nid',gender:'gender',dob:'dob',job:'job'}],
+  education:['staff_education',{level:'level',cert:'cert',major:'major',institution:'institution',country:'country',start:'start_date',end:'end_date'}],
+  status:['staff_status',{refNo:'ref_no',refDate:'ref_date',refType:'ref_type',status:'status',unit:'unit',note:'note'}],
+  ranks:['staff_ranks',{refNo:'ref_no',refDate:'ref_date',refType:'ref_type',rank:'rank',grade:'grade',unit:'unit'}],
+  positions:['staff_positions',{refNo:'ref_no',refDate:'ref_date',refType:'ref_type',position:'position',dept:'dept',unit:'unit'}],
+  experience:['staff_experience',{org:'org',role:'role',start:'start_date',end:'end_date',skills:'skills'}],
+  awards:['staff_awards',{refNo:'ref_no',refDate:'ref_date',refType:'ref_type',award:'award',unit:'unit',reason:'reason'}],
+  discipline:['staff_discipline',{refNo:'ref_no',refDate:'ref_date',refType:'ref_type',penalty:'penalty',unit:'unit',reason:'reason'}],
+  documents:['staff_documents',{code:'code',docType:'doc_type',refNo:'ref_no',refDate:'ref_date',name:'name',link:'link',filePath:'file_path',fileName:'file_name'}],
+};
+const SECTIONS = ['personal','parents','spouse',...Object.keys(LISTS)];
+const ROLES = ['admin','hr','approver','viewer'];
+
+/* ---------- helpers ---------- */
+class HttpError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
+const fail = (code, msg) => { throw new HttpError(code, msg); };
+const q = c => '`' + c + '`';
+const isDateCol = c => /(^|_)(dob|date)$/.test(c);
+function val(v, col) {
+  if (v === null || v === undefined || typeof v === 'object') return null;
+  v = String(v).trim();
+  if (v === '') return null;
+  if (isDateCol(col) && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  if (col === 'photo' && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)) return null;
+  if (col === 'link' && !/^https:\/\//i.test(v)) return null;
+  if (col === 'gender' && !['M','F'].includes(v)) return null;
+  return v;
+}
+const toJson = (row, map) => Object.fromEntries(Object.entries(map).map(([k, c]) => [k, row[c] ?? '']));
+const ms = d => d ? new Date(d.replace(' ', 'T')).getTime() : null;
+function summary(r) {
+  const o = toJson(r, MAIN); delete o.fa_pob; delete o.mo_pob; delete o.sp_pob;
+  return Object.assign(o, { id: r.id, approval: r.approval, changed: r.changed ? r.changed.split(',') : [],
+    returnNote: r.return_note || '', updatedAt: ms(r.updated_at), approvedAt: ms(r.approved_at) });
+}
+async function full(db, id) {
+  const [[r]] = await db.query('SELECT * FROM staff WHERE id=?', [id]);
+  if (!r) return null;
+  const o = summary(r);
+  for (const [k, [t, map]] of Object.entries(LISTS)) {
+    const [rows] = await db.query(`SELECT * FROM ${t} WHERE staff_id=? ORDER BY sort_order, id`, [id]);
+    o[k] = rows.map(x => toJson(x, map));
+  }
+  return o;
+}
+async function audit(db, req, staffId, action, detail = '') {
+  await db.query('INSERT INTO audit_log (user_id, staff_id, action, detail) VALUES (?,?,?,?)',
+    [req.session.user?.id ?? null, staffId, action, String(detail).slice(0, 255)]);
+}
+/** Save one staff record inside a transaction. sections: list names to replace (null = every list present). */
+async function saveRecord(db, req, r, sections, keepApproval = false) {
+  const id = /^[a-z0-9]{6,20}$/.test(String(r.id || '')) ? r.id : crypto.randomBytes(7).toString('hex');
+  for (const k of ['staffNo','lastKh','firstKh']) if (val(r[k], 'x') === null) fail(400, 'Missing required field: ' + k);
+  const [[dup]] = await db.query('SELECT id FROM staff WHERE staff_no=? AND id<>?', [String(r.staffNo).trim(), id]);
+  if (dup) fail(409, 'That staff number is already used');
+  const cols = [], vals = [];
+  for (const [k, c] of Object.entries(MAIN)) if (k in r) { cols.push(c); vals.push(val(r[k], c)); }
+  const approval = keepApproval && ['draft','pending','approved','returned'].includes(r.approval) ? r.approval : 'pending';
+  const [[old]] = await db.query('SELECT changed FROM staff WHERE id=?', [id]);
+  let changed = old?.changed ? old.changed.split(',') : [];
+  for (const s of [].concat(r.changedSection || [])) if (SECTIONS.includes(s)) changed.push(s);
+  changed = approval === 'pending' ? [...new Set(changed)].join(',') : null;
+  cols.push('approval', 'changed', 'updated_by'); vals.push(approval, changed, req.session.user.id);
+  if (approval === 'pending') { cols.push('return_note'); vals.push(null); }
+  if (old) await db.query(`UPDATE staff SET ${cols.map(c => q(c) + '=?').join(',')} WHERE id=?`, [...vals, id]);
+  else await db.query(`INSERT INTO staff (${[...cols, 'id'].map(q).join(',')}) VALUES (${[...cols, 'id'].map(() => '?').join(',')})`, [...vals, id]);
+  for (const [k, [t, map]] of Object.entries(LISTS)) {
+    if (!Array.isArray(r[k])) continue;
+    if (sections && !sections.includes(k)) continue;
+    await db.query(`DELETE FROM ${t} WHERE staff_id=?`, [id]);
+    const c = Object.values(map);
+    let i = 0;
+    for (const row of r[k]) {
+      if (!row || typeof row !== 'object') continue;
+      await db.query(`INSERT INTO ${t} (staff_id, sort_order, ${c.map(q).join(',')}) VALUES (?,?,${c.map(() => '?').join(',')})`,
+        [id, i++, ...Object.entries(map).map(([jk, col]) => val(row[jk], col))]);
+    }
+  }
+  return id;
+}
+async function tx(fn) {
+  const db = await pool.getConnection();
+  try { await db.beginTransaction(); const out = await fn(db); await db.commit(); return out; }
+  catch (e) { await db.rollback().catch(() => {}); throw e; }
+  finally { db.release(); }
+}
+
+/* ---------- app ---------- */
+const app = express();
+app.set('trust proxy', 1);
+app.use(helmet({ contentSecurityPolicy: { directives: {
+  'default-src': ["'self'"], 'script-src': ["'self'", "'unsafe-inline'"], 'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+  'font-src': ["'self'", 'https://fonts.gstatic.com'], 'img-src': ["'self'", 'data:', 'blob:'], 'frame-src': ["'self'"] } } }));
+app.use(express.json({ limit: '25mb' }));
+app.use(session({
+  name: 'lmhr.sid', secret: env.SESSION_SECRET || 'change-me', resave: false, saveUninitialized: false,
+  store: new MySQLStore({ createDatabaseTable: true }, pool.pool),
+  cookie: { httpOnly: true, sameSite: 'strict', secure: env.COOKIE_SECURE === 'true', maxAge: 10 * 60 * 60 * 1000 },
+}));
+// Reject cross-site JSON posts: browsers must send JSON or multipart from this origin
+app.use('/api', (req, res, next) => {
+  if (req.method === 'POST' && !req.is('application/json') && !req.is('multipart/form-data')) return res.status(415).json({ error: 'Expected JSON' });
+  next();
+});
+const need = (...roles) => (req, res, next) => {
+  const u = req.session.user;
+  if (!u) return res.status(401).json({ error: 'Please sign in' });
+  if (roles.length && !roles.includes(u.role)) return res.status(403).json({ error: 'Your account is not allowed to do this' });
+  next();
+};
+const h = fn => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
+const api = express.Router();
+
+api.get('/me', (req, res) => res.json({ user: req.session.user || null }));
+
+api.post('/login', rateLimit({ windowMs: 5 * 60 * 1000, limit: 10, message: { error: 'Too many attempts. Wait 5 minutes.' } }), h(async (req, res) => {
+  const [[u]] = await pool.query('SELECT * FROM users WHERE username=? AND active=1', [String(req.body.username || '').trim()]);
+  if (!u || !(await bcrypt.compare(String(req.body.password || ''), u.password_hash))) fail(401, 'Wrong username or password');
+  await new Promise((ok, no) => req.session.regenerate(e => e ? no(e) : ok()));
+  req.session.user = { id: u.id, username: u.username, name: u.full_name, role: u.role, mustChangePw: !!u.must_change_pw };
+  await pool.query('UPDATE users SET last_login=NOW() WHERE id=?', [u.id]);
+  await audit(pool, req, null, 'login');
+  res.json({ user: req.session.user });
+}));
+
+api.post('/logout', (req, res) => req.session.destroy(() => { res.clearCookie('lmhr.sid'); res.json({ ok: true }); }));
+
+api.post('/password', need(), h(async (req, res) => {
+  const [[u]] = await pool.query('SELECT password_hash FROM users WHERE id=?', [req.session.user.id]);
+  if (!u || !(await bcrypt.compare(String(req.body.old || ''), u.password_hash))) fail(403, 'Current password is wrong');
+  if (String(req.body.new || '').length < 8) fail(400, 'New password must be at least 8 characters');
+  await pool.query('UPDATE users SET password_hash=?, must_change_pw=0 WHERE id=?', [await bcrypt.hash(String(req.body.new), 10), req.session.user.id]);
+  req.session.user.mustChangePw = false;
+  res.json({ ok: true });
+}));
+
+api.get('/list', need(), h(async (req, res) => {
+  const [rows] = await pool.query('SELECT * FROM staff ORDER BY staff_no');
+  res.json({ staff: rows.map(summary) });
+}));
+
+api.get('/get', need(), h(async (req, res) => {
+  const r = await full(pool, String(req.query.id || ''));
+  if (!r) fail(404, 'Not found');
+  res.json({ staff: r });
+}));
+
+api.post('/save', need('admin', 'hr'), h(async (req, res) => {
+  const r = req.body.record; if (!r || typeof r !== 'object') fail(400, 'No record');
+  const sec = SECTIONS.includes(req.body.section) ? req.body.section : 'personal';
+  r.changedSection = [sec];
+  const id = await tx(async db => { const id = await saveRecord(db, req, r, LISTS[sec] ? [sec] : []); await audit(db, req, id, 'save', sec); return id; });
+  res.json({ staff: await full(pool, id) });
+}));
+
+api.post('/approve', need('admin', 'approver'), h(async (req, res) => {
+  const id = String(req.body.id || '');
+  await pool.query("UPDATE staff SET approval='approved', approved_at=NOW(), approved_by=?, changed=NULL, return_note=NULL WHERE id=?", [req.session.user.id, id]);
+  await audit(pool, req, id, 'approve');
+  res.json({ ok: true });
+}));
+
+api.post('/return', need('admin', 'approver'), h(async (req, res) => {
+  const id = String(req.body.id || ''), note = String(req.body.note || '').trim().slice(0, 1000);
+  await pool.query("UPDATE staff SET approval='returned', return_note=? WHERE id=?", [note, id]);
+  await audit(pool, req, id, 'return', note);
+  res.json({ ok: true });
+}));
+
+api.post('/delete', need('admin'), h(async (req, res) => {
+  const id = String(req.body.id || '');
+  const [files] = await pool.query('SELECT file_path FROM staff_documents WHERE staff_id=? AND file_path IS NOT NULL', [id]);
+  await pool.query('DELETE FROM staff WHERE id=?', [id]);
+  for (const f of files) fs.rm(path.join(UPLOAD_DIR, path.basename(f.file_path)), { force: true }, () => {});
+  await audit(pool, req, id, 'delete');
+  res.json({ ok: true });
+}));
+
+api.get('/export', need('admin', 'hr'), h(async (req, res) => {
+  const [ids] = await pool.query('SELECT id FROM staff ORDER BY staff_no');
+  const out = []; for (const { id } of ids) out.push(await full(pool, id));
+  res.json({ staff: out });
+}));
+
+api.post('/import', need('admin'), h(async (req, res) => {
+  const list = req.body.records; if (!Array.isArray(list)) fail(400, 'No records');
+  const n = await tx(async db => {
+    let n = 0;
+    for (const r of list) if (r && typeof r === 'object' && r.staffNo) { await saveRecord(db, req, r, null, true); n++; }
+    await audit(db, req, null, 'import', n + ' records');
+    return n;
+  });
+  res.json({ imported: n });
+}));
+
+const OK_TYPES = { '.pdf': 'application/pdf', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png' };
+const MAGIC = { 'application/pdf': '25504446', 'image/jpeg': 'ffd8ff', 'image/png': '89504e47' };
+const upload = multer({
+  storage: multer.diskStorage({ destination: UPLOAD_DIR, filename: (req, f, cb) => cb(null, crypto.randomBytes(16).toString('hex') + path.extname(f.originalname).toLowerCase()) }),
+  limits: { fileSize: MAX_MB * 1048576, files: 1 },
+  fileFilter: (req, f, cb) => cb(null, OK_TYPES[path.extname(f.originalname).toLowerCase()] === f.mimetype),
+});
+api.post('/upload', need('admin', 'hr'), upload.single('file'), h(async (req, res) => {
+  const f = req.file; if (!f) fail(400, 'Only PDF, JPG or PNG files up to ' + MAX_MB + ' MB');
+  const head = Buffer.alloc(4); const fd = fs.openSync(f.path, 'r'); fs.readSync(fd, head, 0, 4, 0); fs.closeSync(fd);
+  if (!head.toString('hex').startsWith(MAGIC[f.mimetype])) { fs.rmSync(f.path, { force: true }); fail(400, 'That file is not a real PDF, JPG or PNG'); }
+  res.json({ filePath: f.filename, fileName: Buffer.from(f.originalname, 'latin1').toString('utf8').slice(0, 200) });
+}));
+
+api.get('/file', need(), h(async (req, res) => {
+  const p = path.basename(String(req.query.p || ''));
+  const [[d]] = await pool.query('SELECT file_name FROM staff_documents WHERE file_path=? LIMIT 1', [p]);
+  const fp = path.join(UPLOAD_DIR, p);
+  if (!d || !fs.existsSync(fp)) fail(404, 'Not found');
+  res.type(path.extname(p));
+  res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(d.file_name || p)}`);
+  res.sendFile(fp);
+}));
+
+api.get('/users', need('admin'), h(async (req, res) => {
+  const [users] = await pool.query('SELECT id, username, full_name AS name, role, active, last_login AS lastLogin FROM users ORDER BY username');
+  res.json({ users });
+}));
+
+api.post('/user_save', need('admin'), h(async (req, res) => {
+  const b = req.body, me = req.session.user;
+  const role = ROLES.includes(b.role) ? b.role : 'viewer', name = String(b.name || '').trim().slice(0, 120), active = b.active ? 1 : 0;
+  const pw = String(b.password || '');
+  if (b.id) {
+    if (+b.id === me.id && (role !== 'admin' || !active)) fail(400, 'You cannot remove your own admin access');
+    await pool.query('UPDATE users SET full_name=?, role=?, active=? WHERE id=?', [name, role, active, +b.id]);
+    if (pw) {
+      if (pw.length < 8) fail(400, 'Password must be at least 8 characters');
+      await pool.query('UPDATE users SET password_hash=?, must_change_pw=1 WHERE id=?', [await bcrypt.hash(pw, 10), +b.id]);
+    }
+  } else {
+    const un = String(b.username || '').trim();
+    if (!/^[A-Za-z0-9._-]{3,50}$/.test(un)) fail(400, 'Username: 3-50 letters, numbers, dot, dash or underscore');
+    if (pw.length < 8) fail(400, 'Password must be at least 8 characters');
+    try { await pool.query('INSERT INTO users (username, password_hash, full_name, role, active, must_change_pw) VALUES (?,?,?,?,?,1)', [un, await bcrypt.hash(pw, 10), name, role, active]); }
+    catch (e) { if (e.code === 'ER_DUP_ENTRY') fail(409, 'That username already exists'); throw e; }
+  }
+  await audit(pool, req, null, 'user_save', b.username || 'id ' + b.id);
+  res.json({ ok: true });
+}));
+
+api.get('/audit', need('admin'), h(async (req, res) => {
+  const [log] = await pool.query(`SELECT l.created_at AS at, u.username, l.action, l.detail, s.staff_no AS staffNo, CONCAT(s.last_kh,' ',s.first_kh) AS staffName
+    FROM audit_log l LEFT JOIN users u ON u.id=l.user_id LEFT JOIN staff s ON s.id=l.staff_id ORDER BY l.id DESC LIMIT 200`);
+  res.json({ log });
+}));
+
+app.use('/api', api);
+app.use('/api', (req, res) => res.status(404).json({ error: 'Unknown action' }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+// errors → JSON
+app.use((err, req, res, next) => {
+  if (err instanceof HttpError) return res.status(err.code).json({ error: err.message });
+  if (err instanceof multer.MulterError) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? `File is larger than ${MAX_MB} MB` : 'Upload failed' });
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Request is too large' });
+  if (err.code === 'ECONNREFUSED' || err.code === 'ER_ACCESS_DENIED_ERROR' || err.code === 'ER_BAD_DB_ERROR') {
+    console.error('Database connection problem:', err.message);
+    return res.status(500).json({ error: 'Cannot connect to the MySQL database. Check .env and run npm run setup-db.' });
+  }
+  console.error(err);
+  res.status(500).json({ error: 'Server error' });
+});
+
+app.listen(PORT, () => console.log(`Luang Mè HR system running at http://localhost:${PORT}`));

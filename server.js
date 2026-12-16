@@ -11,13 +11,13 @@ const bcrypt = require('bcryptjs');
 const multer = require('multer');
 const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
-const { dbConfig, ensureSchema } = require('./lib/db');
+const { dbConfig, resolveDbConfig, ensureSchema } = require('./lib/db');
 
 const env = process.env;
 const PORT = +env.PORT || 3000;
 const MAX_MB = +env.MAX_UPLOAD_MB || 10;
-const DB = dbConfig();
-const pool = mysql.createPool({ ...DB, dateStrings: true, connectionLimit: 10 });
+let DB = dbConfig();
+let pool; // created at start-up, once working connection settings are known
 
 /* ---------- field maps: JSON key => column ---------- */
 const MAIN = {staffNo:'staff_no',civilId:'civil_id',nid:'nid',lastKh:'last_kh',firstKh:'first_kh',lastEn:'last_en',firstEn:'first_en',
@@ -123,7 +123,7 @@ app.use(helmet({ contentSecurityPolicy: { directives: {
 app.use(express.json({ limit: '25mb' }));
 app.use(session({
   name: 'lmhr.sid', secret: env.SESSION_SECRET || 'change-me', resave: false, saveUninitialized: false,
-  store: new MySQLStore({ createDatabaseTable: true }, pool.pool),
+  store: new MySQLStore({ createDatabaseTable: false }, { query: (sql, params, cb) => pool ? pool.pool.query(sql, params, cb) : cb(new Error('Database not ready')) }),
   cookie: { httpOnly: true, sameSite: 'strict', secure: env.COOKIE_SECURE === 'true', maxAge: 10 * 60 * 60 * 1000 },
 }));
 // Reject cross-site JSON posts: browsers must send JSON or multipart from this origin
@@ -303,12 +303,13 @@ app.use((err, req, res, next) => {
 
 (async () => {
   for (let i = 1; ; i++) {
-    try { await ensureSchema(DB); break; }
+    try { DB = await resolveDbConfig(DB); await ensureSchema(DB); break; }
     catch (e) {
       console.error(`Database not ready (${e.code || e.message}). Attempt ${i}; retrying in 5 s...`);
       if (i >= 12) { console.error('Giving up. Check DATABASE_URL or the DB_* settings.'); process.exit(1); }
       await new Promise(r => setTimeout(r, 5000));
     }
   }
+  pool = mysql.createPool({ ...DB, dateStrings: true, connectionLimit: 10 });
   app.listen(PORT, '0.0.0.0', () => console.log(`Luang Mè HR system running on port ${PORT}`));
 })();

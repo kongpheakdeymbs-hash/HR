@@ -21,7 +21,7 @@ Node.js (Express) + MySQL.
    npm install
    ```
 3. Copy `.env.example` to `.env`. Then set your MySQL user and password (`DB_USER`, `DB_PASS`), and set `SESSION_SECRET` to a long random text.
-4. Create the database, tables and the first admin account:
+4. Create the database, tables and the first admin account (the server also does this by itself on first start):
    ```
    npm run setup-db
    ```
@@ -34,6 +34,20 @@ Node.js (Express) + MySQL.
 
 Other computers on the hospital network can open `http://<this-computer's-IP>:3000`.
 
+## Deploy on KOOMPI Cloud (or any Docker host)
+
+The repo has a `Dockerfile`, so KOOMPI Cloud can build it straight from GitHub.
+
+1. In KOOMPI Cloud, create a new service from this GitHub repository (it builds the `Dockerfile`, port **3000**).
+2. Set these environment variables on the service:
+   - `DATABASE_URL` = the MySQL connection string from your KOOMPI Cloud database page, for example `mysql://admin:YOUR_PASSWORD@bdc1.private.koompi.cloud:20034/admin`. If the password has symbols such as `@ # / ?`, write them URL-encoded (`@` → `%40`, `#` → `%23`).
+   - `SESSION_SECRET` = a long random text.
+   - `COOKIE_SECURE` = `true` (the site is served over HTTPS).
+3. Deploy. On first start the server creates all tables in the database and the **admin / admin123** account. Sign in and change the password straight away.
+4. Health check URL: `/api/health`.
+
+Uploaded documents are stored inside MySQL, so they survive restarts and redeploys.
+
 ## Files
 
 | File | What it is |
@@ -41,13 +55,14 @@ Other computers on the hospital network can open `http://<this-computer's-IP>:30
 | `server.js` | The API and web server |
 | `database.sql` | MySQL tables (staff, 9 record lists, users, activity log, sessions are created automatically) |
 | `public/index.html` | The app screens |
-| `uploads/` | Uploaded documents. Back this folder up together with the database |
+| `Dockerfile` | Container build for KOOMPI Cloud or any Docker host |
+| `lib/db.js` | Database settings and automatic table setup |
 | `scripts/setup-db.js` | Creates the database |
 | `scripts/reset-admin.js` | `npm run reset-admin` resets the admin password to admin123 if it is lost |
 
 ## Running it for real
 
-- Back up every day: `mysqldump -u root -p luangme_hr > backup.sql`, and copy the `uploads/` folder too.
+- Back up every day: `mysqldump -u root -p luangme_hr > backup.sql` (uploaded documents are inside the database).
 - To keep it running after the terminal closes, use `npx pm2 start server.js --name luangme-hr`.
 - If it is reachable from the internet, put it behind HTTPS (for example Nginx or Caddy) and set `COOKIE_SECURE=true` in `.env`.
 - Staff data is personal data. Give each person their own account, and give the Viewer role to anyone who only needs to read.

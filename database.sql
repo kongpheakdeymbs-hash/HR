@@ -1,7 +1,6 @@
 -- Luang Mè Hospital HR system: MySQL / MariaDB schema
--- Import with: npm run setup-db   (or phpMyAdmin / MySQL Workbench, or: mysql -u root -p < database.sql)
-CREATE DATABASE IF NOT EXISTS luangme_hr CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE luangme_hr;
+-- The server creates these tables by itself on first start if they are missing.
+-- You can also import this file by hand into an existing database (phpMyAdmin / MySQL Workbench / mysql CLI).
 
 CREATE TABLE IF NOT EXISTS users (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -100,6 +99,20 @@ CREATE TABLE IF NOT EXISTS staff_documents (
   name VARCHAR(200) NOT NULL, link VARCHAR(500) NULL,
   file_path VARCHAR(255) NULL, file_name VARCHAR(255) NULL,
   FOREIGN KEY (staff_id) REFERENCES staff(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS stored_files (
+  id VARCHAR(40) PRIMARY KEY,
+  mime VARCHAR(60) NOT NULL,
+  size INT NOT NULL,
+  data LONGBLOB NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS sessions (
+  session_id VARCHAR(128) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+  expires INT UNSIGNED NOT NULL,
+  data MEDIUMTEXT COLLATE utf8mb4_bin
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS audit_log (

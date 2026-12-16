@@ -1,19 +1,18 @@
-// Creates the database, tables and the first admin account (username admin / password admin123).
+// Creates the database (if your MySQL user may), the tables and the first admin account (admin / admin123).
 'use strict';
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
-const fs = require('fs');
-const path = require('path');
 const mysql = require('mysql2/promise');
-const bcrypt = require('bcryptjs');
+const { dbConfig, ensureSchema } = require('../lib/db');
 
 (async () => {
-  const env = process.env, name = env.DB_NAME || 'luangme_hr';
-  if (!/^\w+$/.test(name)) throw new Error('DB_NAME may only use letters, numbers and _');
-  const db = await mysql.createConnection({ host: env.DB_HOST || '127.0.0.1', port: +env.DB_PORT || 3306, user: env.DB_USER || 'root', password: env.DB_PASS || '', multipleStatements: true, charset: 'utf8mb4' });
-  const sql = fs.readFileSync(path.join(__dirname, '..', 'database.sql'), 'utf8')
-    .replace(/luangme_hr/g, name)
-    .replace('__ADMIN_HASH__', await bcrypt.hash('admin123', 10));
-  await db.query(sql);
-  await db.end();
-  console.log(`Database "${name}" is ready. Sign in with username "admin" and password "admin123", then change the password.`);
+  const cfg = dbConfig();
+  if (!/^\w+$/.test(cfg.database)) throw new Error('Database name may only use letters, numbers and _');
+  try {
+    const { database, ...noDb } = cfg;
+    const db = await mysql.createConnection(noDb);
+    await db.query(`CREATE DATABASE IF NOT EXISTS \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+    await db.end();
+  } catch (e) { console.log('Skipping CREATE DATABASE (' + e.code + '); using the existing database.'); }
+  const made = await ensureSchema(cfg);
+  console.log(made ? `Database "${cfg.database}" is ready. Sign in with admin / admin123, then change the password.` : `Database "${cfg.database}" already has its tables. Nothing to do.`);
 })().catch(e => { console.error('Setup failed:', e.message); process.exit(1); });

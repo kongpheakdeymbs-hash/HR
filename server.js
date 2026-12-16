@@ -2,7 +2,6 @@
 'use strict';
 require('dotenv').config();
 const path = require('path');
-const fs = require('fs');
 const crypto = require('crypto');
 const express = require('express');
 const session = require('express-session');
@@ -12,19 +11,13 @@ const bcrypt = require('bcryptjs');
 const multer = require('multer');
 const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
+const { dbConfig, ensureSchema } = require('./lib/db');
 
 const env = process.env;
 const PORT = +env.PORT || 3000;
-const UPLOAD_DIR = path.join(__dirname, 'uploads');
 const MAX_MB = +env.MAX_UPLOAD_MB || 10;
-fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-
-const dbOpts = {
-  host: env.DB_HOST || '127.0.0.1', port: +env.DB_PORT || 3306,
-  user: env.DB_USER || 'root', password: env.DB_PASS || '', database: env.DB_NAME || 'luangme_hr',
-  charset: 'utf8mb4', dateStrings: true, connectionLimit: 10,
-};
-const pool = mysql.createPool(dbOpts);
+const DB = dbConfig();
+const pool = mysql.createPool({ ...DB, dateStrings: true, connectionLimit: 10 });
 
 /* ---------- field maps: JSON key => column ---------- */
 const MAIN = {staffNo:'staff_no',civilId:'civil_id',nid:'nid',lastKh:'last_kh',firstKh:'first_kh',lastEn:'last_en',firstEn:'first_en',
@@ -147,6 +140,8 @@ const need = (...roles) => (req, res, next) => {
 const h = fn => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
 const api = express.Router();
 
+api.get('/health', h(async (req, res) => { await pool.query('SELECT 1'); res.json({ ok: true }); }));
+
 api.get('/me', (req, res) => res.json({ user: req.session.user || null }));
 
 api.post('/login', rateLimit({ windowMs: 5 * 60 * 1000, limit: 10, message: { error: 'Too many attempts. Wait 5 minutes.' } }), h(async (req, res) => {
@@ -205,9 +200,8 @@ api.post('/return', need('admin', 'approver'), h(async (req, res) => {
 
 api.post('/delete', need('admin'), h(async (req, res) => {
   const id = String(req.body.id || '');
-  const [files] = await pool.query('SELECT file_path FROM staff_documents WHERE staff_id=? AND file_path IS NOT NULL', [id]);
+  await pool.query('DELETE FROM stored_files WHERE id IN (SELECT file_path FROM staff_documents WHERE staff_id=? AND file_path IS NOT NULL)', [id]);
   await pool.query('DELETE FROM staff WHERE id=?', [id]);
-  for (const f of files) fs.rm(path.join(UPLOAD_DIR, path.basename(f.file_path)), { force: true }, () => {});
   await audit(pool, req, id, 'delete');
   res.json({ ok: true });
 }));
@@ -231,26 +225,30 @@ api.post('/import', need('admin'), h(async (req, res) => {
 
 const OK_TYPES = { '.pdf': 'application/pdf', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png' };
 const MAGIC = { 'application/pdf': '25504446', 'image/jpeg': 'ffd8ff', 'image/png': '89504e47' };
+// Files are kept inside MySQL (table stored_files), so they survive restarts and redeploys on cloud hosting.
 const upload = multer({
-  storage: multer.diskStorage({ destination: UPLOAD_DIR, filename: (req, f, cb) => cb(null, crypto.randomBytes(16).toString('hex') + path.extname(f.originalname).toLowerCase()) }),
+  storage: multer.memoryStorage(),
   limits: { fileSize: MAX_MB * 1048576, files: 1 },
   fileFilter: (req, f, cb) => cb(null, OK_TYPES[path.extname(f.originalname).toLowerCase()] === f.mimetype),
 });
 api.post('/upload', need('admin', 'hr'), upload.single('file'), h(async (req, res) => {
   const f = req.file; if (!f) fail(400, 'Only PDF, JPG or PNG files up to ' + MAX_MB + ' MB');
-  const head = Buffer.alloc(4); const fd = fs.openSync(f.path, 'r'); fs.readSync(fd, head, 0, 4, 0); fs.closeSync(fd);
-  if (!head.toString('hex').startsWith(MAGIC[f.mimetype])) { fs.rmSync(f.path, { force: true }); fail(400, 'That file is not a real PDF, JPG or PNG'); }
-  res.json({ filePath: f.filename, fileName: Buffer.from(f.originalname, 'latin1').toString('utf8').slice(0, 200) });
+  if (!f.buffer.subarray(0, 4).toString('hex').startsWith(MAGIC[f.mimetype])) fail(400, 'That file is not a real PDF, JPG or PNG');
+  const id = crypto.randomBytes(16).toString('hex') + path.extname(f.originalname).toLowerCase();
+  await pool.query('INSERT INTO stored_files (id, mime, size, data) VALUES (?,?,?,?)', [id, f.mimetype, f.size, f.buffer]);
+  // tidy up files that were uploaded more than a day ago but never saved on a document
+  pool.query('DELETE FROM stored_files WHERE created_at < NOW() - INTERVAL 1 DAY AND id NOT IN (SELECT file_path FROM staff_documents WHERE file_path IS NOT NULL)').catch(() => {});
+  res.json({ filePath: id, fileName: Buffer.from(f.originalname, 'latin1').toString('utf8').slice(0, 200) });
 }));
 
 api.get('/file', need(), h(async (req, res) => {
   const p = path.basename(String(req.query.p || ''));
   const [[d]] = await pool.query('SELECT file_name FROM staff_documents WHERE file_path=? LIMIT 1', [p]);
-  const fp = path.join(UPLOAD_DIR, p);
-  if (!d || !fs.existsSync(fp)) fail(404, 'Not found');
-  res.type(path.extname(p));
+  const [[f]] = await pool.query('SELECT mime, data FROM stored_files WHERE id=?', [p]);
+  if (!d || !f) fail(404, 'Not found');
+  res.type(f.mime);
   res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(d.file_name || p)}`);
-  res.sendFile(fp);
+  res.send(f.data);
 }));
 
 api.get('/users', need('admin'), h(async (req, res) => {
@@ -303,4 +301,14 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Server error' });
 });
 
-app.listen(PORT, () => console.log(`Luang Mè HR system running at http://localhost:${PORT}`));
+(async () => {
+  for (let i = 1; ; i++) {
+    try { await ensureSchema(DB); break; }
+    catch (e) {
+      console.error(`Database not ready (${e.code || e.message}). Attempt ${i}; retrying in 5 s...`);
+      if (i >= 12) { console.error('Giving up. Check DATABASE_URL or the DB_* settings.'); process.exit(1); }
+      await new Promise(r => setTimeout(r, 5000));
+    }
+  }
+  app.listen(PORT, '0.0.0.0', () => console.log(`Luang Mè HR system running on port ${PORT}`));
+})();

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Luang Mè Hospital HR system</title>
 <meta name="claude:search" content="A human resources management system for a hospital, in Khmer and English. Staff can be searched and filtered, and each staff member has a profile with personal, family, education, status, rank, position, work experience, award, discipline and document records. Includes a dashboard of headcounts by staff type, department and gender, an approval queue for changes, and a printable staff CV. Similar to an HRMIS or personnel records system.">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('lm-theme')||'light'}catch(e){document.documentElement.dataset.theme='light'}</script>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -46,7 +47,8 @@ aside a:hover{background:var(--soft)}aside a.on{background:linear-gradient(135de
 aside .cnt{margin-inline-start:auto;background:var(--acc);color:#fff;border-radius:20px;font-size:12px;padding:0 8px}
 aside .foot{margin-top:auto;font-size:12px;padding:12px;border-radius:12px;background:var(--glass2);border:1px solid var(--gb)}
 aside .foot button{background:var(--soft)!important;color:light-dark(var(--blue),#9cc0ff)!important}
-.lang{display:flex;gap:4px;margin:8px 6px;padding:4px;border-radius:12px;background:var(--soft)}.lang button{flex:1;background:transparent;min-height:34px;padding:4px;box-shadow:none}.lang button.on{background:var(--glass2);box-shadow:0 2px 8px rgba(31,95,224,.15)}
+.lang.theme{margin-top:0}
+.lang{display:flex;gap:4px;margin:8px 6px;padding:4px;border-radius:12px;background:var(--soft)}.lang button{flex:1;background:transparent;min-height:34px;padding:4px;box-shadow:none}.lang button.on{background:linear-gradient(135deg,var(--blue2),var(--blue));color:#fff!important;box-shadow:0 2px 8px rgba(31,95,224,.3)}
 main{padding:28px clamp(14px,3vw,40px) 60px;max-width:1320px;width:100%}
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:20px}
 h1{font-size:clamp(24px,3vw,32px);line-height:1.15;margin:0;color:light-dark(var(--deep),#fff)}
@@ -112,6 +114,7 @@ dialog::backdrop{background:rgba(10,30,70,.35);backdrop-filter:blur(4px);-webkit
   </div>
   <nav id="nav"></nav>
   <div class="lang"><button data-lang="kh">ខ្មែរ</button><button data-lang="en">English</button></div>
+  <div class="lang theme"><button type="button" data-theme-set="light" aria-label="Light mode">☀ <span data-tl="light"></span></button><button type="button" data-theme-set="dark" aria-label="Dark mode">☾ <span data-tl="dark"></span></button></div>
   <div class="foot" id="modeTxt"></div>
 </aside>
 <main id="main"><p class="empty">កំពុងផ្ទុក… Loading…</p></main>
@@ -221,19 +224,26 @@ function nav(){
   const pend=[...staff.values()].filter(r=>r.approval==='pending').length;
   const items=[['dash',['ផ្ទាំងដើម','Dashboard'],'▦'],['staff',['ស្វែងរកបុគ្គលិក','Staff search'],'⌕'],can('admin','hr')&&['new',['បញ្ចូលបុគ្គលិកថ្មី','Add new staff'],'+'],['approvals',['ការអនុម័ត','Approvals'],'✓',pend],can('admin','hr')&&['backup',['បម្រុងទុក និងនាំចេញ','Backup & export'],'⇩'],can('admin')&&['users',['អ្នកប្រើប្រាស់','Users'],'☺'],can('admin')&&['audit',['កំណត់ហេតុសកម្មភាព','Activity log'],'≡']].filter(Boolean);
   $('#nav').innerHTML=items.map(([k,l,i,c])=>`<a href="#${k}" class="${(view===k||(k==='staff'&&view==='profile'&&!cur?.isNew)||(k==='new'&&view==='profile'&&cur?.isNew))?'on':''}"><span aria-hidden="true">${i}</span>${esc(T(l))}${c?`<span class="cnt">${c}</span>`:''}</a>`).join('');
-  $$('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
+  $$('.lang button[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
+  themeUI();
   $('#brandSub').textContent=T(['មន្ទីរពេទ្យ · ប្រព័ន្ធគ្រប់គ្រងបុគ្គលិក','Hospital · HR system']);
   $('#modeTxt').innerHTML=user?`<div style="font-size:14px;opacity:1"><b>${esc(user.name||user.username)}</b><br>${esc(T(ROLE[user.role]||[user.role,user.role]))}</div><div style="display:flex;gap:6px;margin-top:8px"><button type="button" class="sm" style="flex:1;background:var(--side2);color:#fff" data-act="pw">${esc(T(['ប្តូរពាក្យសម្ងាត់','Password']))}</button><button type="button" class="sm" style="flex:1;background:var(--side2);color:#fff" data-act="logout">${esc(T(['ចាកចេញ','Sign out']))}</button></div><div style="margin-top:8px">MySQL</div>`:'';
   document.documentElement.lang=lang==='kh'?'km':'en';
 }
 
+function themeUI(){
+  const t=document.documentElement.dataset.theme||'light';
+  $$('[data-theme-set]').forEach(b=>{b.classList.toggle('on',b.dataset.themeSet===t);b.setAttribute('aria-pressed',b.dataset.themeSet===t)});
+  $$('[data-tl]').forEach(x=>x.textContent=T(x.dataset.tl==='light'?['ភ្លឺ','Light']:['ងងឹត','Dark']));
+}
 /* ---------- views ---------- */
 function render(){if(!user)return loginView();$('#side').style.display='';$('.app').style.display='';nav();({dash,staff:list,approvals,backup,profile,users:usersView,audit:auditView}[view]||dash)();}
 function loginView(){
   $('#side').style.display='none';$('.app').style.display='block';
   $('#main').innerHTML=`<div style="max-width:420px;margin:10vh auto 0"><div style="display:flex;gap:12px;align-items:center;margin-bottom:20px"><img src="logo.png" width="72" height="72" alt="" class="logo"><div><h1 style="font-size:26px">មន្ទីរពេទ្យ LUANG MÈ</h1><p class="sub" style="margin:0">${esc(T(['ប្រព័ន្ធគ្រប់គ្រងព័ត៌មានបុគ្គលិក','Staff information system']))}</p></div></div>
   <form class="card" id="loginF"><div class="fields" style="grid-template-columns:1fr"><div><label for="lu">${esc(T(['ឈ្មោះអ្នកប្រើ','Username']))}</label><input id="lu" autocomplete="username" required></div><div><label for="lp">${esc(T(['ពាក្យសម្ងាត់','Password']))}</label><input id="lp" type="password" autocomplete="current-password" required></div></div><p id="lerr" style="color:var(--acc);min-height:1.5em;margin:10px 0 0"></p><button class="pri" style="width:100%">${esc(T(['ចូលប្រើប្រាស់','Sign in']))}</button></form>
-  <div class="lang" style="margin:14px 0"><button type="button" data-lang="kh" class="${lang==='kh'?'on':''}" >ខ្មែរ</button><button type="button" data-lang="en" class="${lang==='en'?'on':''}" >English</button></div></div>`;
+  <div class="lang" style="margin:14px 0"><button type="button" data-lang="kh" class="${lang==='kh'?'on':''}" >ខ្មែរ</button><button type="button" data-lang="en" class="${lang==='en'?'on':''}" >English</button></div><div class="lang theme" style="margin:0"><button type="button" data-theme-set="light" aria-label="Light mode">☀ <span data-tl="light"></span></button><button type="button" data-theme-set="dark" aria-label="Dark mode">☾ <span data-tl="dark"></span></button></div></div>`;
+  themeUI();
   $('#loginF').onsubmit=async e=>{e.preventDefault();$('#lerr').textContent='';try{const j=await api('login',{username:$('#lu').value,password:$('#lp').value},{quiet:true});user=j.user;await start()}catch(err){$('#lerr').textContent=err.message==='auth'?'':err.message}};
 }
 async function usersView(){
@@ -447,6 +457,7 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('button,a');if(!b)return;
   const d=b.dataset;
   if(b.matches('a[href^="#"]')){e.preventDefault();const h=b.getAttribute('href').slice(1);if(location.hash.slice(1)===h)go(h);else location.hash=h;return}
+  if(d.themeSet){document.documentElement.dataset.theme=d.themeSet;try{localStorage.setItem('lm-theme',d.themeSet)}catch(_){}themeUI();return}
   if(d.lang){lang=d.lang;try{localStorage.setItem('lm-lang',lang)}catch(_){}if(!user){loginView();return}if(view==='profile'&&['personal','parents','spouse'].includes(tab)){const fs=tab==='personal'?personal:tab==='parents'?[...parentF('fa_'),...parentF('mo_')]:spouseF;Object.assign(cur,collect($('#tabBody'),fs).o)}render();return}
   if(d.go){if(location.hash.slice(1)===d.go)go(d.go);else location.hash=d.go;return}
   if(d.open)return open(d.open);

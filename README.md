@@ -11,6 +11,7 @@ Node.js (Express) + MySQL.
 - **Staff profile with 12 tabs:** personal, parents, spouse, children, education, status, rank & grade, position, work experience, awards, discipline, documents (with PDF/JPG/PNG upload).
 - **Approval:** every saved change becomes "Pending approval" until an Approver approves it or returns it with a reason.
 - **Print CV:** print or save as PDF, or download a file that opens in Word.
+- **ជីវប្រវត្តិសង្ខេប (Word):** one click fills the hospital's 2-page biography form as a .docx file (fonts Khmer OS Siemreap and Khmer OS Muol Light).
 - **Users** and **Activity log** pages (admin only), plus JSON backup and import.
 
 ## Install (Windows, Mac or Linux)

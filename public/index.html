@@ -149,18 +149,24 @@ const opt=(n,v)=>{const o=(O[n]||[]).find(x=>x[0]===v);return o?T([o[1],o[2]]):(
 
 /* ---------- field schemas ---------- */
 const F=(k,kh,en,t='text',o,req,w)=>({k,l:[kh,en],t,o,req,w});
-const personal=[F('staffNo','លេខបុគ្គលិក','Staff no.','text',0,1),F('civilId','អត្តលេខមន្ត្រីរាជការ','Civil service ID'),F('nid','លេខអត្តសញ្ញាណប័ណ្ណ','National ID no.'),
-F('lastKh','គោត្តនាម','Family name (Khmer)','text',0,1),F('firstKh','នាម','Given name (Khmer)','text',0,1),F('lastEn','គោត្តនាមឡាតាំង','Family name (Latin)'),F('firstEn','នាមឡាតាំង','Given name (Latin)'),
-F('gender','ភេទ','Sex','sel','gender',1),F('dob','ថ្ងៃខែឆ្នាំកំណើត','Date of birth','date',0,1),F('nationality','សញ្ជាតិ','Nationality'),F('marital','ស្ថានភាពគ្រួសារ','Marital status','sel','marital'),
-F('phone','លេខទូរស័ព្ទ','Phone','tel'),F('email','អ៊ីមែល','Email','email'),
-F('type','ប្រភេទបុគ្គលិក','Staff type','sel','type',1),F('dept','ផ្នែក','Department','sel','dept',1),F('position','មុខតំណែង / មុខងារ','Position','sel','position',1),F('startDate','ថ្ងៃចូលបម្រើការងារ','Start date','date'),F('license','លេខអាជ្ញាប័ណ្ណវិជ្ជាជីវៈ','Professional licence no.'),
-F('pob','ទីកន្លែងកំណើត','Place of birth','area',0,0,1),F('address','អាសយដ្ឋានបច្ចុប្បន្ន','Current address','area',0,0,1),F('permAddress','អាសយដ្ឋានអចិន្ត្រៃយ៍','Permanent address','area',0,0,1)];
-const parentF=p=>[F(p+'name','ឈ្មោះ','Name (Khmer)'),F(p+'nameEn','ឈ្មោះឡាតាំង','Name (Latin)'),F(p+'dob','ថ្ងៃខែឆ្នាំកំណើត','Date of birth','date'),F(p+'nationality','សញ្ជាតិ','Nationality'),F(p+'job','មុខរបរ','Occupation'),F(p+'alive','ស្ថានភាព','Status','sel','alive'),F(p+'phone','លេខទូរស័ព្ទ','Phone','tel'),F(p+'pob','ទីកន្លែងកំណើត','Place of birth','area',0,0,1)];
+const PG=[
+ [null,[F('staffNo','លេខបុគ្គលិក','Staff no.','text',0,1),F('civilId','អត្តលេខមន្ត្រីរាជការ','Civil service ID'),F('nid','លេខអត្តសញ្ញាណប័ណ្ណ','National ID no.'),
+  F('lastKh','គោត្តនាម','Family name (Khmer)','text',0,1),F('firstKh','នាម','Given name (Khmer)','text',0,1),F('lastEn','គោត្តនាមឡាតាំង','Family name (Latin)'),F('firstEn','នាមឡាតាំង','Given name (Latin)')]],
+ [['ព័ត៌មានទូទៅ','General'],[F('gender','ភេទ','Sex','sel','gender',1),F('dob','ថ្ងៃខែឆ្នាំកំណើត','Date of birth','date',0,1),F('nationality','សញ្ជាតិ','Nationality'),F('religion','សាសនា','Religion'),F('marital','ស្ថានភាពគ្រួសារ','Marital status','sel','marital'),
+  F('phone','លេខទូរស័ព្ទ','Phone','tel'),F('email','អ៊ីមែល','Email','email'),F('nidExpiry','អត្តសញ្ញាណប័ណ្ណ សុពលភាពដល់ថ្ងៃ','ID card valid until','date')]],
+ [['ទីកន្លែងកំណើត','Place of birth'],[F('pobVillage','ភូមិ','Village'),F('pobCommune','ឃុំ/សង្កាត់','Commune'),F('pobDistrict','ស្រុក/ខណ្ឌ','District'),F('pobProvince','រាជធានី/ខេត្ត','Province')]],
+ [['អាសយដ្ឋានបច្ចុប្បន្ន','Current address'],[F('addrHouse','ផ្ទះលេខ','House no.'),F('addrStreet','ផ្លូវលេខ','Street no.'),F('addrVillage','ភូមិ','Village'),F('addrCommune','ឃុំ/សង្កាត់','Commune'),F('addrDistrict','ស្រុក/ខណ្ឌ','District'),F('addrProvince','រាជធានី/ខេត្ត','Province'),F('permAddress','អាសយដ្ឋានអចិន្ត្រៃយ៍','Permanent address','area',0,0,1)]],
+ [['ការងារ','Employment'],[F('type','ប្រភេទបុគ្គលិក','Staff type','sel','type',1),F('dept','ផ្នែក','Department','sel','dept',1),F('position','មុខតំណែង / មុខងារ','Position','sel','position',1),F('startDate','ថ្ងៃចូលបម្រើការងារ','Start date','date'),F('license','លេខអាជ្ញាប័ណ្ណវិជ្ជាជីវៈ','Professional licence no.')]],
+ [['កម្រិតវប្បធម៌ និងភាសា','Education & languages'],[F('generalEdu','កម្រិតវប្បធម៌ទូទៅ','General education (e.g. 12/12)'),F('techLevel','កម្រិតជំនាញបច្ចេកទេស','Technical / professional level'),F('languages','ចំណេះដឹងភាសាបរទេស','Foreign languages')]]];
+const personal=PG.flatMap(g=>g[1]);
+const parentF=p=>[F(p+'name','ឈ្មោះ','Name (Khmer)'),F(p+'nameEn','ឈ្មោះឡាតាំង','Name (Latin)'),F(p+'dob','ថ្ងៃខែឆ្នាំកំណើត','Date of birth','date'),F(p+'nationality','សញ្ជាតិ','Nationality'),F(p+'job','មុខរបរ','Occupation'),F(p+'alive','ស្ថានភាព','Status','sel','alive'),F(p+'phone','លេខទូរស័ព្ទ','Phone','tel'),F(p+'pob','ខេត្តកំណើត / ទីកន្លែងកំណើត','Province / place of birth','text'),F(p+'address','អាសយដ្ឋានបច្ចុប្បន្ន','Current address','area',0,0,1)];
 const spouseF=[F('sp_name','ឈ្មោះ','Name (Khmer)'),F('sp_nameEn','ឈ្មោះឡាតាំង','Name (Latin)'),F('sp_marriageNo','លេខសំបុត្រអាពាហ៍ពិពាហ៍','Marriage certificate no.'),F('sp_nid','លេខអត្តសញ្ញាណប័ណ្ណ','National ID no.'),F('sp_dob','ថ្ងៃខែឆ្នាំកំណើត','Date of birth','date'),F('sp_nationality','សញ្ជាតិ','Nationality'),F('sp_job','មុខរបរ','Occupation'),F('sp_workplace','ទីកន្លែងធ្វើការ','Workplace'),F('sp_phone','លេខទូរស័ព្ទ','Phone','tel'),F('sp_alive','ស្ថានភាព','Status','sel','alive'),F('sp_pob','ទីកន្លែងកំណើត','Place of birth','area',0,0,1),F('sp_address','ទីលំនៅបច្ចុប្បន្ន','Current address','area',0,0,1)];
+const guarF=[F('gu_name','ឈ្មោះ','Name','text'),F('gu_gender','ភេទ','Sex','sel','gender'),F('gu_dob','ថ្ងៃខែឆ្នាំកំណើត','Date of birth','date'),F('gu_pob','ខេត្តកំណើត','Province of birth'),F('gu_job','មុខរបរ','Occupation'),F('gu_relation','ត្រូវជា','Relationship'),F('gu_phone','លេខទូរស័ព្ទ','Phone','tel'),F('gu_address','អាសយដ្ឋានបច្ចុប្បន្ន','Current address','area',0,0,1)];
+const FORMTABS={personal:()=>personal,parents:()=>[...parentF('fa_'),...parentF('mo_')],spouse:()=>spouseF,guarantor:()=>guarF};
 const ref=[F('refNo','លេខលិខិតយោង','Reference no.','text',0,1),F('refDate','កាលបរិច្ឆេទ','Date','date',0,1),F('refType','ប្រភេទលិខិត','Document type','sel','refType')];
 const LISTS={
 children:[F('name','គោត្តនាម និងនាម','Name','text',0,1),F('nameEn','ឈ្មោះឡាតាំង','Name (Latin)'),F('birthCert','លេខសំបុត្រកំណើត','Birth certificate no.'),F('nid','លេខអត្តសញ្ញាណប័ណ្ណ','National ID no.'),F('gender','ភេទ','Sex','sel','gender'),F('dob','ថ្ងៃខែឆ្នាំកំណើត','Date of birth','date'),F('job','មុខរបរ','Occupation')],
-education:[F('level','កម្រិតសិក្សា','Level','sel','level',1),F('cert','ប្រភេទសញ្ញាបត្រ','Qualification type','sel','cert'),F('major','ជំនាញ','Major / field','text',0,1),F('institution','គ្រឹះស្ថានសិក្សា','Institution','text',0,1),F('country','ប្រទេស','Country'),F('start','ថ្ងៃចូលសិក្សា','Start date','date'),F('end','ថ្ងៃបញ្ចប់ការសិក្សា','End date','date')],
+education:[F('level','កម្រិតសិក្សា','Level','sel','level',1),F('cert','ប្រភេទសញ្ញាបត្រ','Qualification type','sel','cert'),F('major','ជំនាញ','Major / field','text',0,1),F('institution','គ្រឹះស្ថានសិក្សា','Institution','text',0,1),F('country','ប្រទេស','Country'),F('start','ថ្ងៃចូលសិក្សា','Start date','date'),F('end','ថ្ងៃបញ្ចប់ការសិក្សា','End date','date'),F('duration','រយៈពេលសិក្សា','Duration (e.g. 4 ឆ្នាំ)')],
 status:[...ref,F('status','ស្ថានភាពមន្ត្រី','Status','sel','status',1),F('unit','ក្រសួង-ស្ថាប័ន / អង្គភាព','Ministry / unit'),F('note','កំណត់សម្គាល់','Note','area',0,0,1)],
 ranks:[...ref,F('rank','ឋានន្តរស័ក្តិ','Rank','sel','rank',1),F('grade','ថ្នាក់','Grade','num'),F('unit','ក្រសួង-ស្ថាប័ន','Ministry / unit')],
 positions:[...ref,F('position','មុខតំណែង','Position','sel','position',1),F('dept','ផ្នែក','Department','sel','dept'),F('unit','ក្រសួង-ស្ថាប័ន','Ministry / unit')],
@@ -173,7 +179,7 @@ documents:[F('code','លេខកូដឯកសារ','Document code'),F('docT
 const COLS={children:['name','gender','dob','birthCert','job'],education:['level','major','institution','country','end'],status:['refNo','refDate','status','unit'],ranks:['refNo','refDate','rank','grade','unit'],positions:['refNo','refDate','position','dept'],experience:['org','role','start','end'],awards:['refNo','refDate','award','unit'],discipline:['refNo','refDate','penalty','unit'],documents:['code','docType','name','refDate']};
 const TABS=[
 ['g1','ព័ត៌មានបុគ្គល','Personal record'],
-['personal','ព័ត៌មានផ្ទាល់ខ្លួន','Personal'],['parents','ព័ត៌មានឪពុកម្តាយ','Parents'],['spouse','ព័ត៌មានសហព័ទ្ធ','Spouse'],['children','ព័ត៌មានកូន','Children'],['education','កម្រិតវប្បធម៌','Education'],
+['personal','ព័ត៌មានផ្ទាល់ខ្លួន','Personal'],['parents','ព័ត៌មានឪពុកម្តាយ','Parents'],['spouse','ព័ត៌មានសហព័ទ្ធ','Spouse'],['guarantor','ព័ត៌មានអ្នកធានា','Guarantor'],['children','ព័ត៌មានកូន','Children'],['education','កម្រិតវប្បធម៌','Education'],
 ['g2','ព័ត៌មានមន្ត្រី','Service record'],
 ['status','ស្ថានភាពមន្ត្រី','Status'],['ranks','ឋានន្តរស័ក្តិ និងថ្នាក់','Rank & grade'],['positions','មុខតំណែង','Position'],['experience','វិស័យឯកជន','Work experience'],['awards','ការលើកសរសើរ','Awards'],['discipline','ការដាក់ពិន័យ','Discipline'],['documents','ឯកសារពាក់ព័ន្ធ','Documents']];
 const ROLE={admin:['អ្នកគ្រប់គ្រងប្រព័ន្ធ','Administrator'],hr:['មន្ត្រីបុគ្គលិក','HR officer'],approver:['អ្នកអនុម័ត','Approver'],viewer:['អ្នកមើល','Viewer']};
@@ -308,7 +314,7 @@ function table(){
   const rs=filtered(),per=20,pages=Math.max(1,Math.ceil(rs.length/per));page=Math.min(page,pages-1);
   $('#cnt').textContent=T(['រកឃើញ ','Found '])+rs.length+T([' នាក់',' staff']);
   const h=[['',''],['លេខ','No.'],['គោត្តនាម និងនាម','Name'],['ភេទ','Sex'],['ថ្ងៃកំណើត','Born'],['មុខតំណែង','Position'],['ផ្នែក','Department'],['ប្រភេទ','Type'],['ស្ថានភាព','Approval'],['','']];
-  $('#tbl').innerHTML=rs.length?`<table class="stack"><thead><tr>${h.map(x=>`<th>${esc(T(x))}</th>`).join('')}</tr></thead><tbody>${rs.slice(page*per,page*per+per).map(r=>`<tr><td>${avatar(r)}</td><td>${esc(r.staffNo)}</td><td><b>${esc(nameOf(r))}</b><br><small style="color:var(--mute)">${esc(nameEn(r))}</small></td><td>${esc(opt('gender',r.gender))}</td><td>${esc(fmtD(r.dob))}</td><td>${esc(opt('position',r.position))}</td><td>${esc(opt('dept',r.dept))}</td><td>${esc(opt('type',r.type))}</td><td>${badge(r.approval)}</td><td style="white-space:nowrap"><button type="button" class="sm" data-open="${esc(r.id)}">${esc(T(can('admin','hr')?['កែប្រែ','Open']:['មើល','View']))}</button> <button type="button" class="sm ghost" data-cv="${esc(r.id)}">${esc(T(['ប្រវត្តិរូប','CV']))}</button></td></tr>`).join('')}</tbody></table>`:`<p class="empty">${esc(T(['រកមិនឃើញ','No staff match']))}</p>`;
+  $('#tbl').innerHTML=rs.length?`<table class="stack"><thead><tr>${h.map(x=>`<th>${esc(T(x))}</th>`).join('')}</tr></thead><tbody>${rs.slice(page*per,page*per+per).map(r=>`<tr><td>${avatar(r)}</td><td>${esc(r.staffNo)}</td><td><b>${esc(nameOf(r))}</b><br><small style="color:var(--mute)">${esc(nameEn(r))}</small></td><td>${esc(opt('gender',r.gender))}</td><td>${esc(fmtD(r.dob))}</td><td>${esc(opt('position',r.position))}</td><td>${esc(opt('dept',r.dept))}</td><td>${esc(opt('type',r.type))}</td><td>${badge(r.approval)}</td><td style="white-space:nowrap"><button type="button" class="sm" data-open="${esc(r.id)}">${esc(T(can('admin','hr')?['កែប្រែ','Open']:['មើល','View']))}</button> <button type="button" class="sm ghost" data-bio="${esc(r.id)}" title="ជីវប្រវត្តិសង្ខេប (Word)">Word</button> <button type="button" class="sm ghost" data-cv="${esc(r.id)}">${esc(T(['ប្រវត្តិរូប','CV']))}</button></td></tr>`).join('')}</tbody></table>`:`<p class="empty">${esc(T(['រកមិនឃើញ','No staff match']))}</p>`;
   $('#pager').innerHTML=pages>1?`<button type="button" class="ghost sm" data-pg="-1" ${page?'':'disabled'}>‹</button><span>${page+1} / ${pages}</span><button type="button" class="ghost sm" data-pg="1" ${page<pages-1?'':'disabled'}>›</button>`:'';
 }
 
@@ -317,16 +323,17 @@ function profile(){
   const r=cur;
   const tabs=TABS.map(t=>t[0][0]==='g'&&t[0].length===2?`<span class="grp">${esc(T([t[1],t[2]]))}</span>`:`<button type="button" data-tab="${t[0]}" class="${tab===t[0]?'on':''}">${esc(T([t[1],t[2]]))}${LISTS[t[0]]&&(r[t[0]]||[]).length?` (${r[t[0]].length})`:''}</button>`).join('');
   let body='';
-  if(tab==='personal')body=`<div class="head" style="margin-bottom:16px"><div>${r.photo&&r.photo.startsWith('data:image/')?`<img class="photo" src="${esc(r.photo)}" alt="">`:`<div class="photo">${esc(T(['គ្មានរូបថត','No photo']))}</div>`}<label class="ghost" style="margin-top:6px;cursor:pointer;text-align:center"><input type="file" accept="image/jpeg,image/png,image/webp" id="photoIn" style="display:none"${can('admin','hr')?'':' disabled'}><u>${esc(T(['ប្តូររូបថត','Change photo']))}</u></label></div><div style="flex:1">${fields(personal.slice(0,7),r)}</div></div>${fields(personal.slice(7),r)}`;
+  if(tab==='personal')body=`<div class="head" style="margin-bottom:16px"><div>${r.photo&&r.photo.startsWith('data:image/')?`<img class="photo" src="${esc(r.photo)}" alt="">`:`<div class="photo">${esc(T(['គ្មានរូបថត','No photo']))}</div>`}<label class="ghost" style="margin-top:6px;cursor:pointer;text-align:center"><input type="file" accept="image/jpeg,image/png,image/webp" id="photoIn" style="display:none"${can('admin','hr')?'':' disabled'}><u>${esc(T(['ប្តូររូបថត','Change photo']))}</u></label></div><div style="flex:1">${fields(PG[0][1],r)}</div></div>${PG.slice(1).map(g=>`<h2 style="margin-top:22px">${esc(T(g[0]))}</h2>${fields(g[1],r)}`).join('')}`;
   else if(tab==='parents')body=`<h2>${esc(T(['ព័ត៌មានឪពុក','Father']))}</h2>${fields(parentF('fa_'),r)}<h2 style="margin-top:22px">${esc(T(['ព័ត៌មានម្តាយ','Mother']))}</h2>${fields(parentF('mo_'),r)}`;
   else if(tab==='spouse')body=fields(spouseF,r);
+  else if(tab==='guarantor')body=`<p class="sub" style="margin:0 0 14px">${esc(T(['អ្នកធានាសម្រាប់ផ្នែកទី៨ នៃជីវប្រវត្តិសង្ខេប','The guarantor for section 8 of the biography form']))}</p>${fields(guarF,r)}`;
   else{
     const fs=LISTS[tab],cols=COLS[tab].map(k=>fs.find(f=>f.k===k)),rows=r[tab]||[];
     body=`<div class="bar2" style="justify-content:flex-start;margin:0 0 12px">${can('admin','hr')?`<button type="button" class="pri sm" data-add="${tab}">+ ${esc(T(['បញ្ចូលថ្មី','Add']))}</button>`:''}</div>${rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>#</th>${cols.map(f=>`<th>${esc(T(f.l))}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map((x,i)=>`<tr><td>${i+1}</td>${cols.map(f=>`<td>${tab==='documents'&&f.k==='name'&&/^https:\/\//.test(x.link||'')?`<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.name)}</a>`:tab==='documents'&&f.k==='name'&&x.filePath?`<a href="api/file?p=${encodeURIComponent(x.filePath)}" target="_blank" rel="noopener">${esc(x.name)}</a> <small>📎</small>`:esc(show(f,x[f.k]))}</td>`).join('')}<td style="white-space:nowrap">${can('admin','hr')?`<button type="button" class="sm" data-edit="${i}">${esc(T(['កែ','Edit']))}</button> <button type="button" class="sm ghost" data-del="${i}">${esc(T(['លុប','Delete']))}</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:`<p class="empty">${esc(T(['មិនទាន់មានទិន្នន័យ','Nothing recorded yet']))}</p>`}`;
   }
-  const formTab=['personal','parents','spouse'].includes(tab);
+  const formTab=!!FORMTABS[tab];
   $('#main').innerHTML=`<div class="top"><div class="head">${avatar(r)}<div><h1>${esc(r.isNew&&!r.lastKh?T(['បុគ្គលិកថ្មី','New staff member']):nameOf(r))}</h1><p class="sub">${esc([r.staffNo,opt('position',r.position),opt('dept',r.dept)].filter(Boolean).join(' · '))} ${r.isNew?'':badge(r.approval)}</p></div></div>
-   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="menu-btn ghost" data-act="menu">☰</button><button type="button" class="ghost" data-act="back">‹ ${esc(T(['ត្រឡប់','Back']))}</button>${r.isNew?'':`<button type="button" class="ghost" data-cv="${esc(r.id)}">${esc(T(['បោះពុម្ពប្រវត្តិរូប','Print CV']))}</button>${can('admin')?`<button type="button" class="ghost" data-act="delstaff">${esc(T(['លុប','Delete']))}</button>`:''}${can('admin','approver')&&r.approval==='pending'?`<button type="button" class="okb" data-approve="${esc(r.id)}">${esc(T(['អនុម័ត','Approve']))}</button>`:''}`}</div></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="menu-btn ghost" data-act="menu">☰</button><button type="button" class="ghost" data-act="back">‹ ${esc(T(['ត្រឡប់','Back']))}</button>${r.isNew?'':`<button type="button" class="pri" data-bio="${esc(r.id)}">${esc(T(['ជីវប្រវត្តិសង្ខេប (Word)','Biography form (Word)']))}</button><button type="button" class="ghost" data-cv="${esc(r.id)}">${esc(T(['បោះពុម្ពប្រវត្តិរូប','Print CV']))}</button>${can('admin')?`<button type="button" class="ghost" data-act="delstaff">${esc(T(['លុប','Delete']))}</button>`:''}${can('admin','approver')&&r.approval==='pending'?`<button type="button" class="okb" data-approve="${esc(r.id)}">${esc(T(['អនុម័ត','Approve']))}</button>`:''}`}</div></div>
    ${r.approval==='returned'&&r.returnNote?`<div class="card" style="border-color:var(--acc);margin-bottom:12px"><b>${esc(T(['បញ្ជូនត្រឡប់: ','Returned: ']))}</b>${esc(r.returnNote)}</div>`:''}
    <div class="tabs" role="tablist">${tabs}</div>
    <div class="card" id="tabBody">${body}${formTab&&can('admin','hr')?`<div class="bar2"><button type="button" class="pri" data-act="savetab">${esc(T(['រក្សាទុក','Save']))}</button></div>`:''}</div>`;
@@ -373,6 +380,58 @@ async function saveRecord(section){
   try{const s2=await persist(r,section);cur=clone(s2);dirty=false;toast(T(['បានរក្សាទុក · រង់ចាំការអនុម័ត','Saved · waiting for approval']));render()}catch(e){if(wasNew)r.isNew=true;if(LISTS[section]){try{cur=await loadFull(r.id);render()}catch(_){}}}
 }
 
+/* ---------- Word export: ជីវប្រវត្តិសង្ខេប form ---------- */
+const KHM=['មករា','កុម្ភៈ','មីនា','មេសា','ឧសភា','មិថុនា','កក្កដា','សីហា','កញ្ញា','តុលា','វិច្ឆិកា','ធ្នូ'];
+const khN=v=>String(v??'').replace(/\d/g,d=>'០១២៣៤៥៦៧៨៩'[d]);
+const kd=iso=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(iso||''))return {};const [y,m,d]=iso.split('-');return {d:khN(d),m:KHM[+m-1],y:khN(y),full:khN(d+'/'+m+'/'+y)}};
+const kOpt=(n,v)=>{const o=(O[n]||[]).find(x=>x[0]===v);return o?o[1]:(v||'')};
+function span(a,b){
+  if(!a)return '';const s0=new Date(a),e0=b?new Date(b):null;if(!e0||isNaN(s0)||isNaN(e0))return '';
+  let m=(e0.getFullYear()-s0.getFullYear())*12+e0.getMonth()-s0.getMonth();if(e0.getDate()<s0.getDate())m--;if(m<1)return khN(Math.max(1,Math.round((e0-s0)/864e5)))+' ថ្ងៃ';
+  const y=Math.floor(m/12),mm=m%12;return [y?khN(y)+' ឆ្នាំ':'',mm?khN(mm)+' ខែ':''].filter(Boolean).join(' ');
+}
+const period=(a,b,now)=>a||b?`${kd(a).full||'...'} - ${b?kd(b).full:(now?'បច្ចុប្បន្ន':'...')}`:'';
+function bioData(r){
+  const GEN=['primary','secondary','high'],PRO=['short','spec','assoc','bachelor','md','master','phd'];
+  const ed=(r.education||[]).slice().sort((a,b)=>String(a.start||a.end).localeCompare(String(b.start||b.end)));
+  const gen=ed.filter(e=>GEN.includes(e.level)).sort((a,b)=>GEN.indexOf(b.level)-GEN.indexOf(a.level))[0];
+  const pro=ed.filter(e=>PRO.includes(e.level)).sort((a,b)=>PRO.indexOf(b.level)-PRO.indexOf(a.level))[0];
+  const pos=(r.positions||[]).slice().sort((a,b)=>String(a.refDate).localeCompare(String(b.refDate)));
+  const work=[...(r.experience||[]).map(x=>({k:x.start||'',period:period(x.start,x.end,false),position:x.role,org:x.org})),
+    ...pos.map((x,i)=>({k:x.refDate||'',period:period(x.refDate,pos[i+1]?.refDate,true),position:kOpt('position',x.position),org:['មន្ទីរពេទ្យហ្លួងម៉ែ',kOpt('dept',x.dept)].filter(Boolean).join(' - ')}))]
+    .sort((a,b)=>a.k.localeCompare(b.k));
+  if(!work.length&&r.startDate)work.push({period:period(r.startDate,'',true),position:kOpt('position',r.position),org:['មន្ទីរពេទ្យហ្លួងម៉ែ',kOpt('dept',r.dept)].filter(Boolean).join(' - ')});
+  const kids=r.children||[];
+  const anyPob=r.pobVillage||r.pobCommune||r.pobDistrict||r.pobProvince, anyAddr=r.addrHouse||r.addrStreet||r.addrVillage||r.addrCommune||r.addrDistrict||r.addrProvince;
+  const par=p=>({name:r[p+'name'],alive:r[p+'alive'],dob:kd(r[p+'dob']),pob:r[p+'pob']||'',job:r[p+'job'],address:r[p+'address']});
+  return {
+    nameKh:((r.lastKh||'')+' '+(r.firstKh||'')).trim(),nameEn:((r.lastEn||'')+' '+(r.firstEn||'')).trim().toUpperCase(),gender:r.gender,
+    dob:kd(r.dob),nationality:r.nationality,religion:r.religion,
+    pob:anyPob?{village:r.pobVillage,commune:r.pobCommune,district:r.pobDistrict,province:r.pobProvince}:{free:r.pob||''},
+    addr:anyAddr?{house:khN(r.addrHouse),street:khN(r.addrStreet),village:r.addrVillage,commune:r.addrCommune,district:r.addrDistrict,province:r.addrProvince}:{free:r.address||''},
+    phone:khN(r.phone),nid:khN(r.nid),nidExpiry:kd(r.nidExpiry),
+    generalEdu:r.generalEdu||(gen?kOpt('level',gen.level):''),
+    techLevel:r.techLevel||(pro?[kOpt('level',pro.level),pro.major].filter(Boolean).join(' '):''),
+    languages:r.languages,
+    training:ed.filter(e=>!GEN.includes(e.level)).map(e=>({period:period(e.start,e.end,false),duration:e.duration||span(e.start,e.end),skill:[kOpt('level',e.level),e.major].filter(Boolean).join(' '),institution:[e.institution,e.country&&!/^(cambodia|កម្ពុជា)$/i.test(e.country)?e.country:''].filter(Boolean).join(', ')})),
+    work:work.map(({k,...x})=>x),
+    father:par('fa_'),mother:par('mo_'),
+    spouse:{name:r.sp_name,alive:r.sp_alive,dob:kd(r.sp_dob),pob:r.sp_pob,job:r.sp_job,phone:khN(r.sp_phone),address:r.sp_address},
+    children:{total:kids.length?khN(kids.length):'',female:kids.length?khN(kids.filter(k=>k.gender==='F').length):'',male:kids.length?khN(kids.filter(k=>k.gender==='M').length):'',
+      list:kids.map(k=>({name:k.name,gender:kOpt('gender',k.gender),dob:kd(k.dob).full||'',job:k.job}))},
+    guarantor:{name:r.gu_name,gender:r.gu_gender,dob:kd(r.gu_dob),pob:r.gu_pob,job:r.gu_job,address:r.gu_address},
+    photo:r.photo&&/^data:image\/(jpeg|png);base64,/.test(r.photo)?r.photo:''
+  };
+}
+async function bioWord(id){
+  let r;try{r=await loadFull(id)}catch(e){return}
+  toast(T(['កំពុងរៀបចំឯកសារ Word…','Preparing the Word file…']));
+  const fn='ជីវប្រវត្តិសង្ខេប-'+(r.staffNo||'')+'-'+(((r.lastKh||'')+(r.firstKh||''))||r.id);
+  let res;try{res=await fetch('api/bio-docx',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({bio:bioData(r),filename:fn})})}catch(e){toast(T(['មិនអាចភ្ជាប់ទៅម៉ាស៊ីនមេ','Cannot reach the server']));return}
+  if(!res.ok){let j={};try{j=await res.json()}catch(_){}toast(j.error||('Error '+res.status));return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(await res.blob());a.download=fn+'.docx';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+
 /* ---------- CV ---------- */
 function cvHTML(r){
   const row=(l,v)=>v?`<tr><td style="width:38%;color:#555;padding:3px 6px">${esc(T(l))}</td><td style="padding:3px 6px">${esc(v)}</td></tr>`:'';
@@ -405,7 +464,7 @@ async function cv(id){
 
 /* ---------- export ---------- */
 function csv(){
-  const cols=[...personal,...parentF('fa_'),...parentF('mo_'),...spouseF];
+  const cols=[...personal,...parentF('fa_'),...parentF('mo_'),...spouseF,...guarF];
   const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const lines=[cols.map(f=>cell(T(f.l))).join(',')+','+T(['ស្ថានភាពអនុម័ត','Approval'])].concat(filtered().map(r=>cols.map(f=>cell(show(f,r[f.k]))).join(',')+','+cell(T(APPROVAL[r.approval||'draft']))));
   saveFile('luang-me-staff.csv','﻿'+lines.join('\r\n'),'text/csv');
@@ -458,13 +517,14 @@ document.addEventListener('click',async e=>{
   const d=b.dataset;
   if(b.matches('a[href^="#"]')){e.preventDefault();const h=b.getAttribute('href').slice(1);if(location.hash.slice(1)===h)go(h);else location.hash=h;return}
   if(d.themeSet){document.documentElement.dataset.theme=d.themeSet;try{localStorage.setItem('lm-theme',d.themeSet)}catch(_){}themeUI();return}
-  if(d.lang){lang=d.lang;try{localStorage.setItem('lm-lang',lang)}catch(_){}if(!user){loginView();return}if(view==='profile'&&['personal','parents','spouse'].includes(tab)){const fs=tab==='personal'?personal:tab==='parents'?[...parentF('fa_'),...parentF('mo_')]:spouseF;Object.assign(cur,collect($('#tabBody'),fs).o)}render();return}
+  if(d.lang){lang=d.lang;try{localStorage.setItem('lm-lang',lang)}catch(_){}if(!user){loginView();return}if(view==='profile'&&FORMTABS[tab]){const fs=FORMTABS[tab]();Object.assign(cur,collect($('#tabBody'),fs).o)}render();return}
   if(d.go){if(location.hash.slice(1)===d.go)go(d.go);else location.hash=d.go;return}
   if(d.open)return open(d.open);
   if(d.cv)return cv(d.cv);
+  if(d.bio)return bioWord(d.bio);
   if(d.pg){page+=+d.pg;table();return}
   if(d.tab){
-    if(dirty&&['personal','parents','spouse'].includes(tab)){const fs=tab==='personal'?personal:tab==='parents'?[...parentF('fa_'),...parentF('mo_')]:spouseF;Object.assign(cur,collect($('#tabBody'),fs).o);if(!cur.isNew)toast(T(['ចុច "រក្សាទុក" ដើម្បីរក្សាការកែប្រែ','Remember to press Save to keep your changes']))}
+    if(dirty&&FORMTABS[tab]){const fs=FORMTABS[tab]();Object.assign(cur,collect($('#tabBody'),fs).o);if(!cur.isNew)toast(T(['ចុច "រក្សាទុក" ដើម្បីរក្សាការកែប្រែ','Remember to press Save to keep your changes']))}
     tab=d.tab;render();return}
   if(d.add)return editRow(d.add,-1);
   if(d.edit)return editRow(tab,+d.edit);
@@ -478,7 +538,7 @@ document.addEventListener('click',async e=>{
     case 'pw':changePw();break;
     case 'menu':$('#side').classList.toggle('open');break;
     case 'back':if(dirty&&!confirmLeave())break;dirty=false;cur=null;view='staff';render();break;
-    case 'savetab':{const fs=tab==='personal'?personal:tab==='parents'?[...parentF('fa_'),...parentF('mo_')]:spouseF;const {o,miss}=collect($('#tabBody'),fs);if(miss.length){toast(T(['សូមបំពេញ: ','Please fill in: '])+miss.join(', '));break}
+    case 'savetab':{const fs=FORMTABS[tab]();const {o,miss}=collect($('#tabBody'),fs);if(miss.length){toast(T(['សូមបំពេញ: ','Please fill in: '])+miss.join(', '));break}
       if(tab==='personal'&&o.staffNo&&[...staff.values()].some(x=>x.id!==cur.id&&x.staffNo===o.staffNo)){toast(T(['លេខបុគ្គលិកនេះមានរួចហើយ','That staff number is already used']));break}
       Object.assign(cur,o);if(tab==='personal'&&cur.isNew){await saveRecord('personal');break}await saveRecord(tab);break}
     case 'delstaff':{const v=await dialog(T(['លុបបុគ្គលិកនេះ?','Delete this staff member?']),`<p>${esc(T(['កំណត់ត្រាទាំងមូលរបស់ ','The whole record of ']))}<b>${esc(nameOf(cur))}</b>${esc(T([' នឹងត្រូវលុបជាអចិន្ត្រៃយ៍។',' will be deleted for good.']))}</p>`,[['x',T(['បោះបង់','Cancel']),'ghost'],['ok',T(['លុប','Delete']),'red']]);if(v==='ok'){await drop(cur.id);cur=null;dirty=false;view='staff';render()}break}

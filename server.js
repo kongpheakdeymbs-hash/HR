@@ -12,6 +12,7 @@ const multer = require('multer');
 const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
 const { dbConfig, resolveDbConfig, ensureSchema } = require('./lib/db');
+const { buildBioDocx } = require('./lib/bio-docx');
 
 const env = process.env;
 const PORT = +env.PORT || 3000;
@@ -25,10 +26,11 @@ const MAIN = {staffNo:'staff_no',civilId:'civil_id',nid:'nid',lastKh:'last_kh',f
   startDate:'start_date',license:'license',pob:'pob',address:'address',permAddress:'perm_address',photo:'photo',
   fa_name:'fa_name',fa_nameEn:'fa_name_en',fa_dob:'fa_dob',fa_nationality:'fa_nationality',fa_job:'fa_job',fa_alive:'fa_alive',fa_phone:'fa_phone',fa_pob:'fa_pob',
   mo_name:'mo_name',mo_nameEn:'mo_name_en',mo_dob:'mo_dob',mo_nationality:'mo_nationality',mo_job:'mo_job',mo_alive:'mo_alive',mo_phone:'mo_phone',mo_pob:'mo_pob',
-  sp_name:'sp_name',sp_nameEn:'sp_name_en',sp_marriageNo:'sp_marriage_no',sp_nid:'sp_nid',sp_dob:'sp_dob',sp_nationality:'sp_nationality',sp_job:'sp_job',sp_workplace:'sp_workplace',sp_phone:'sp_phone',sp_alive:'sp_alive',sp_pob:'sp_pob',sp_address:'sp_address'};
+  sp_name:'sp_name',sp_nameEn:'sp_name_en',sp_marriageNo:'sp_marriage_no',sp_nid:'sp_nid',sp_dob:'sp_dob',sp_nationality:'sp_nationality',sp_job:'sp_job',sp_workplace:'sp_workplace',sp_phone:'sp_phone',sp_alive:'sp_alive',sp_pob:'sp_pob',sp_address:'sp_address',
+  religion:'religion',pobVillage:'pob_village',pobCommune:'pob_commune',pobDistrict:'pob_district',pobProvince:'pob_province',addrHouse:'addr_house',addrStreet:'addr_street',addrVillage:'addr_village',addrCommune:'addr_commune',addrDistrict:'addr_district',addrProvince:'addr_province',nidExpiry:'nid_expiry',generalEdu:'general_edu',techLevel:'tech_level',languages:'languages',fa_address:'fa_address',mo_address:'mo_address',gu_name:'gu_name',gu_gender:'gu_gender',gu_dob:'gu_dob',gu_pob:'gu_pob',gu_job:'gu_job',gu_phone:'gu_phone',gu_relation:'gu_relation',gu_address:'gu_address'};
 const LISTS = {
   children:['staff_children',{name:'name',nameEn:'name_en',birthCert:'birth_cert',nid:'nid',gender:'gender',dob:'dob',job:'job'}],
-  education:['staff_education',{level:'level',cert:'cert',major:'major',institution:'institution',country:'country',start:'start_date',end:'end_date'}],
+  education:['staff_education',{level:'level',cert:'cert',major:'major',institution:'institution',country:'country',start:'start_date',end:'end_date',duration:'duration'}],
   status:['staff_status',{refNo:'ref_no',refDate:'ref_date',refType:'ref_type',status:'status',unit:'unit',note:'note'}],
   ranks:['staff_ranks',{refNo:'ref_no',refDate:'ref_date',refType:'ref_type',rank:'rank',grade:'grade',unit:'unit'}],
   positions:['staff_positions',{refNo:'ref_no',refDate:'ref_date',refType:'ref_type',position:'position',dept:'dept',unit:'unit'}],
@@ -37,14 +39,14 @@ const LISTS = {
   discipline:['staff_discipline',{refNo:'ref_no',refDate:'ref_date',refType:'ref_type',penalty:'penalty',unit:'unit',reason:'reason'}],
   documents:['staff_documents',{code:'code',docType:'doc_type',refNo:'ref_no',refDate:'ref_date',name:'name',link:'link',filePath:'file_path',fileName:'file_name'}],
 };
-const SECTIONS = ['personal','parents','spouse',...Object.keys(LISTS)];
+const SECTIONS = ['personal','parents','spouse','guarantor',...Object.keys(LISTS)];
 const ROLES = ['admin','hr','approver','viewer'];
 
 /* ---------- helpers ---------- */
 class HttpError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 const fail = (code, msg) => { throw new HttpError(code, msg); };
 const q = c => '`' + c + '`';
-const isDateCol = c => /(^|_)(dob|date)$/.test(c);
+const isDateCol = c => /(^|_)(dob|date|expiry)$/.test(c);
 function val(v, col) {
   if (v === null || v === undefined || typeof v === 'object') return null;
   v = String(v).trim();
@@ -57,15 +59,16 @@ function val(v, col) {
 }
 const toJson = (row, map) => Object.fromEntries(Object.entries(map).map(([k, c]) => [k, row[c] ?? '']));
 const ms = d => d ? new Date(d.replace(' ', 'T')).getTime() : null;
-function summary(r) {
-  const o = toJson(r, MAIN); delete o.fa_pob; delete o.mo_pob; delete o.sp_pob;
+function summary(r, all = false) {
+  const o = toJson(r, MAIN);
+  if (!all) for (const k of ['fa_pob','mo_pob','sp_pob','fa_address','mo_address','gu_address','sp_address']) delete o[k];
   return Object.assign(o, { id: r.id, approval: r.approval, changed: r.changed ? r.changed.split(',') : [],
     returnNote: r.return_note || '', updatedAt: ms(r.updated_at), approvedAt: ms(r.approved_at) });
 }
 async function full(db, id) {
   const [[r]] = await db.query('SELECT * FROM staff WHERE id=?', [id]);
   if (!r) return null;
-  const o = summary(r);
+  const o = summary(r, true);
   for (const [k, [t, map]] of Object.entries(LISTS)) {
     const [rows] = await db.query(`SELECT * FROM ${t} WHERE staff_id=? ORDER BY sort_order, id`, [id]);
     o[k] = rows.map(x => toJson(x, map));
@@ -167,7 +170,7 @@ api.post('/password', need(), h(async (req, res) => {
 
 api.get('/list', need(), h(async (req, res) => {
   const [rows] = await pool.query('SELECT * FROM staff ORDER BY staff_no');
-  res.json({ staff: rows.map(summary) });
+  res.json({ staff: rows.map(r => summary(r)) });
 }));
 
 api.get('/get', need(), h(async (req, res) => {
@@ -249,6 +252,16 @@ api.get('/file', need(), h(async (req, res) => {
   res.type(f.mime);
   res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(d.file_name || p)}`);
   res.send(f.data);
+}));
+
+// Word export of the "ជីវប្រវត្តិសង្ខេប" form, filled from the values the app sends
+api.post('/bio-docx', need(), h(async (req, res) => {
+  const bio = req.body.bio; if (!bio || typeof bio !== 'object') fail(400, 'No data');
+  const buf = await buildBioDocx(bio);
+  const name = String(req.body.filename || 'biography').replace(/[\\/:*?"<>|\r\n]+/g, '_').slice(0, 120) + '.docx';
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  res.setHeader('Content-Disposition', `attachment; filename="biography.docx"; filename*=UTF-8''${encodeURIComponent(name)}`);
+  res.send(buf);
 }));
 
 api.get('/users', need('admin'), h(async (req, res) => {

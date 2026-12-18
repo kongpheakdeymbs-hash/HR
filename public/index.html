@@ -180,9 +180,9 @@ documents:[F('code','លេខកូដឯកសារ','Document code'),F('docT
 const COLS={children:['name','gender','dob','birthCert','job'],education:['level','major','institution','country','end'],status:['refNo','refDate','status','unit'],ranks:['refNo','refDate','rank','grade','unit'],positions:['refNo','refDate','position','dept'],experience:['org','role','start','end'],awards:['refNo','refDate','award','unit'],discipline:['refNo','refDate','penalty','unit'],documents:['code','docType','name','refDate']};
 const TABS=[
 ['g1','ព័ត៌មានបុគ្គល','Personal record'],
-['personal','ព័ត៌មានផ្ទាល់ខ្លួន','Personal'],['parents','ព័ត៌មានឪពុកម្តាយ','Parents'],['spouse','ព័ត៌មានសហព័ទ្ធ','Spouse'],['guarantor','ព័ត៌មានអ្នកធានា','Guarantor'],['children','ព័ត៌មានកូន','Children'],['education','កម្រិតវប្បធម៌','Education'],
+['personal','ព័ត៌មានផ្ទាល់ខ្លួន','Personal'],['checklist','📋 បញ្ជីឯកសារ (១-៩)','📋 Documents 1-9'],['parents','ព័ត៌មានឪពុកម្តាយ','Parents'],['spouse','ព័ត៌មានសហព័ទ្ធ','Spouse'],['guarantor','ព័ត៌មានអ្នកធានា','Guarantor'],['children','ព័ត៌មានកូន','Children'],['education','កម្រិតវប្បធម៌','Education'],
 ['g2','ព័ត៌មានមន្ត្រី','Service record'],
-['status','ស្ថានភាពមន្ត្រី','Status'],['ranks','ឋានន្តរស័ក្តិ និងថ្នាក់','Rank & grade'],['positions','មុខតំណែង','Position'],['experience','វិស័យឯកជន','Work experience'],['awards','ការលើកសរសើរ','Awards'],['discipline','ការដាក់ពិន័យ','Discipline'],['documents','ឯកសារពាក់ព័ន្ធ','Documents'],['checklist','បញ្ជីឯកសារ (១-៩)','Document checklist (1-9)']];
+['status','ស្ថានភាពមន្ត្រី','Status'],['ranks','ឋានន្តរស័ក្តិ និងថ្នាក់','Rank & grade'],['positions','មុខតំណែង','Position'],['experience','វិស័យឯកជន','Work experience'],['awards','ការលើកសរសើរ','Awards'],['discipline','ការដាក់ពិន័យ','Discipline'],['documents','ឯកសារពាក់ព័ន្ធ','Documents']];
 const ROLE={admin:['អ្នកគ្រប់គ្រងប្រព័ន្ធ','Administrator'],hr:['មន្ត្រីបុគ្គលិក','HR officer'],approver:['អ្នកអនុម័ត','Approver'],viewer:['អ្នកមើល','Viewer']};
 const APPROVAL={draft:['សេចក្តីព្រាង','Draft'],pending:['រង់ចាំអនុម័ត','Pending approval'],approved:['បានអនុម័ត','Approved'],returned:['បញ្ជូនត្រឡប់','Returned']};
 
@@ -235,8 +235,8 @@ function collect(root,fs){const o={},miss=[];fs.forEach(f=>{const e=root.querySe
 /* ---------- nav ---------- */
 function nav(){
   const pend=[...staff.values()].filter(r=>r.approval==='pending').length;
-  const items=[['dash',['ផ្ទាំងដើម','Dashboard'],'▦'],['staff',['ស្វែងរកបុគ្គលិក','Staff search'],'⌕'],can('admin','hr')&&['new',['បញ្ចូលបុគ្គលិកថ្មី','Add new staff'],'+'],['approvals',['ការអនុម័ត','Approvals'],'✓',pend],can('admin','hr')&&['backup',['បម្រុងទុក និងនាំចេញ','Backup & export'],'⇩'],can('admin')&&['users',['អ្នកប្រើប្រាស់','Users'],'☺'],can('admin')&&['audit',['កំណត់ហេតុសកម្មភាព','Activity log'],'≡']].filter(Boolean);
-  $('#nav').innerHTML=items.map(([k,l,i,c])=>`<a href="#${k}" class="${(view===k||(k==='staff'&&view==='profile'&&!cur?.isNew)||(k==='new'&&view==='profile'&&cur?.isNew))?'on':''}"><span aria-hidden="true">${i}</span>${esc(T(l))}${c?`<span class="cnt">${c}</span>`:''}</a>`).join('');
+  const items=[['dash',['ផ្ទាំងដើម','Dashboard'],'▦'],['staff',['ស្វែងរកបុគ្គលិក','Staff search'],'⌕'],can('admin','hr')&&['new',['បញ្ចូលបុគ្គលិកថ្មី','Add new staff'],'+'],['approvals',['ការអនុម័ត','Approvals'],'✓',pend],['missing',['ខ្វះឯកសារ (១-៩)','Missing documents'],'!',[...staff.values()].filter(r=>r.type!=='retired'&&docMissing(r).length).length],can('admin','hr')&&['backup',['បម្រុងទុក និងនាំចេញ','Backup & export'],'⇩'],can('admin')&&['users',['អ្នកប្រើប្រាស់','Users'],'☺'],can('admin')&&['audit',['កំណត់ហេតុសកម្មភាព','Activity log'],'≡']].filter(Boolean);
+  $('#nav').innerHTML=items.map(([k,l,i,c])=>`<a href="#${k}" class="${((view===k&&!(k==='staff'&&q.docs==='missing'))||(k==='staff'&&view==='profile'&&!cur?.isNew&&q.docs!=='missing')||(k==='missing'&&(view==='staff'||view==='profile')&&q.docs==='missing')||(k==='new'&&view==='profile'&&cur?.isNew))?'on':''}"><span aria-hidden="true">${i}</span>${esc(T(l))}${c?`<span class="cnt">${c}</span>`:''}</a>`).join('');
   $$('.lang button[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
   themeUI();
   $('#brandSub').textContent=T(['មន្ទីរពេទ្យ · ប្រព័ន្ធគ្រប់គ្រងបុគ្គលិក','Hospital · HR system']);
@@ -526,12 +526,13 @@ function go(h){
   if(dirty&&view==='profile'&&!confirmLeave())return;
   dirty=false;$('#side').classList.remove('open');
   if(h==='new'){cur={id:uid(),isNew:true,approval:'draft'};tab='personal';view='profile'}
-  else if(['dash','staff','approvals','backup','users','audit'].includes(h)){view=h;cur=null}
+  else if(h==='missing'){q={docs:'missing'};page=0;view='staff';cur=null}
+  else if(['dash','staff','approvals','backup','users','audit'].includes(h)){if(h==='staff')delete q.docs;view=h;cur=null}
   else view='dash';
   render();scrollTo(0,0);
 }
 const confirmLeave=()=>{toast(T(['មានការកែប្រែមិនទាន់រក្សាទុក — ចុចម្តងទៀតដើម្បីបោះបង់','Unsaved changes — click again to discard']));if(confirmLeave.t&&Date.now()-confirmLeave.t<4000){confirmLeave.t=0;return true}confirmLeave.t=Date.now();return false};
-async function open(id){let r;try{r=await loadFull(id)}catch(e){return}cur=r;tab='personal';view='profile';dirty=false;render();scrollTo(0,0)}
+async function open(id){let r;try{r=await loadFull(id)}catch(e){return}cur=r;tab=q.docs==='missing'?'checklist':'personal';view='profile';dirty=false;render();scrollTo(0,0)}
 addEventListener('hashchange',()=>go(location.hash.slice(1)));
 
 document.addEventListener('input',e=>{
@@ -584,7 +585,7 @@ document.addEventListener('click',async e=>{
       const bad=docList(cur).map((x,i)=>x.has==='no'&&!x.reason?i+1:0).filter(Boolean);
       if(bad.length)toast(T(['សូមសរសេរមូលហេតុសម្រាប់ឯកសារលេខ ','Please write the reason for document no. '])+bad.join(', '));
       await saveRecord('checklist');break}
-    case 'showmissing':q={docs:'missing'};page=0;if(location.hash.slice(1)==='staff')go('staff');else location.hash='staff';break;
+    case 'showmissing':if(location.hash.slice(1)==='missing')go('missing');else location.hash='missing';break;
     case 'clearq':q={};page=0;list();break;
     case 'csv':csv();break;
     case 'json':try{const j=await api('export');saveFile('luang-me-staff-backup-'+new Date().toLocaleDateString('en-CA')+'.json',JSON.stringify(j.staff,null,1),'application/json')}catch(e){}break;
@@ -604,7 +605,7 @@ async function start(){
   mode='mysql';
   const h=location.hash.slice(1);
   view=['dash','staff','approvals','backup','users','audit'].includes(h)?h:'dash';
-  if(h==='new'&&can('admin','hr'))go('new');else render();
+  if(h==='missing')go('missing');else if(h==='new'&&can('admin','hr'))go('new');else render();
   if(user.mustChangePw)changePw(true);
 }
 (async()=>{

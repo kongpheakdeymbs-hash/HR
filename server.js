@@ -325,7 +325,8 @@ api.get('/audit', need('admin'), h(async (req, res) => {
 
 app.use('/api', api);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Unknown action' }));
-app.use(express.static(path.join(__dirname, 'public')));
+// the page itself is never kept by browsers or the edge cache, so a redeploy shows at once
+app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res, f) => { if (f.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache'); } }));
 
 // errors → JSON
 app.use((err, req, res, next) => {

@@ -13,6 +13,7 @@ const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
 const { dbConfig, resolveDbConfig, ensureSchema } = require('./lib/db');
 const { buildBioDocx } = require('./lib/bio-docx');
+const { buildChecklistDocx } = require('./lib/checklist-docx');
 
 const env = process.env;
 const PORT = +env.PORT || 3000;
@@ -27,7 +28,7 @@ const MAIN = {staffNo:'staff_no',civilId:'civil_id',nid:'nid',lastKh:'last_kh',f
   fa_name:'fa_name',fa_nameEn:'fa_name_en',fa_dob:'fa_dob',fa_nationality:'fa_nationality',fa_job:'fa_job',fa_alive:'fa_alive',fa_phone:'fa_phone',fa_pob:'fa_pob',
   mo_name:'mo_name',mo_nameEn:'mo_name_en',mo_dob:'mo_dob',mo_nationality:'mo_nationality',mo_job:'mo_job',mo_alive:'mo_alive',mo_phone:'mo_phone',mo_pob:'mo_pob',
   sp_name:'sp_name',sp_nameEn:'sp_name_en',sp_marriageNo:'sp_marriage_no',sp_nid:'sp_nid',sp_dob:'sp_dob',sp_nationality:'sp_nationality',sp_job:'sp_job',sp_workplace:'sp_workplace',sp_phone:'sp_phone',sp_alive:'sp_alive',sp_pob:'sp_pob',sp_address:'sp_address',
-  religion:'religion',pobVillage:'pob_village',pobCommune:'pob_commune',pobDistrict:'pob_district',pobProvince:'pob_province',addrHouse:'addr_house',addrStreet:'addr_street',addrVillage:'addr_village',addrCommune:'addr_commune',addrDistrict:'addr_district',addrProvince:'addr_province',nidExpiry:'nid_expiry',generalEdu:'general_edu',techLevel:'tech_level',languages:'languages',fa_address:'fa_address',mo_address:'mo_address',gu_name:'gu_name',gu_gender:'gu_gender',gu_dob:'gu_dob',gu_pob:'gu_pob',gu_job:'gu_job',gu_phone:'gu_phone',gu_relation:'gu_relation',gu_address:'gu_address'};
+  religion:'religion',pobVillage:'pob_village',pobCommune:'pob_commune',pobDistrict:'pob_district',pobProvince:'pob_province',addrHouse:'addr_house',addrStreet:'addr_street',addrVillage:'addr_village',addrCommune:'addr_commune',addrDistrict:'addr_district',addrProvince:'addr_province',nidExpiry:'nid_expiry',generalEdu:'general_edu',techLevel:'tech_level',languages:'languages',fa_address:'fa_address',mo_address:'mo_address',gu_name:'gu_name',gu_gender:'gu_gender',gu_dob:'gu_dob',gu_pob:'gu_pob',gu_job:'gu_job',gu_phone:'gu_phone',gu_relation:'gu_relation',gu_address:'gu_address',docCheck:'doc_check',docYear:'doc_year'};
 const LISTS = {
   children:['staff_children',{name:'name',nameEn:'name_en',birthCert:'birth_cert',nid:'nid',gender:'gender',dob:'dob',job:'job'}],
   education:['staff_education',{level:'level',cert:'cert',major:'major',institution:'institution',country:'country',start:'start_date',end:'end_date',duration:'duration'}],
@@ -39,7 +40,7 @@ const LISTS = {
   discipline:['staff_discipline',{refNo:'ref_no',refDate:'ref_date',refType:'ref_type',penalty:'penalty',unit:'unit',reason:'reason'}],
   documents:['staff_documents',{code:'code',docType:'doc_type',refNo:'ref_no',refDate:'ref_date',name:'name',link:'link',filePath:'file_path',fileName:'file_name'}],
 };
-const SECTIONS = ['personal','parents','spouse','guarantor',...Object.keys(LISTS)];
+const SECTIONS = ['personal','parents','spouse','guarantor','checklist',...Object.keys(LISTS)];
 const ROLES = ['admin','hr','approver','viewer'];
 
 /* ---------- helpers ---------- */
@@ -47,7 +48,20 @@ class HttpError extends Error { constructor(code, msg) { super(msg); this.code =
 const fail = (code, msg) => { throw new HttpError(code, msg); };
 const q = c => '`' + c + '`';
 const isDateCol = c => /(^|_)(dob|date|expiry)$/.test(c);
+/** The 9-document checklist, kept as JSON: [{ has: 'yes'|'no'|'', reason, date }]. */
+function checklist(v) {
+  let a = v;
+  if (typeof a === 'string') { try { a = JSON.parse(a); } catch { return null; } }
+  if (!Array.isArray(a)) return null;
+  const out = Array.from({ length: 9 }, (_, i) => {
+    const x = a[i] && typeof a[i] === 'object' ? a[i] : {};
+    return { has: ['yes', 'no'].includes(x.has) ? x.has : '', reason: String(x.reason || '').trim().slice(0, 300),
+      date: /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || '')) ? String(x.date) : '' };
+  });
+  return out.some(x => x.has || x.reason || x.date) ? JSON.stringify(out) : null;
+}
 function val(v, col) {
+  if (col === 'doc_check') return v === null || v === undefined || v === '' ? null : checklist(v);
   if (v === null || v === undefined || typeof v === 'object') return null;
   v = String(v).trim();
   if (v === '') return null;
@@ -55,6 +69,7 @@ function val(v, col) {
   if (col === 'photo' && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)) return null;
   if (col === 'link' && !/^https:\/\//i.test(v)) return null;
   if (col === 'gender' && !['M','F'].includes(v)) return null;
+  if (col === 'doc_year' && !/^\d{4}$/.test(v)) return null;
   return v;
 }
 const toJson = (row, map) => Object.fromEntries(Object.entries(map).map(([k, c]) => [k, row[c] ?? '']));
@@ -261,6 +276,17 @@ api.post('/bio-docx', need(), h(async (req, res) => {
   const name = String(req.body.filename || 'biography').replace(/[\\/:*?"<>|\r\n]+/g, '_').slice(0, 120) + '.docx';
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   res.setHeader('Content-Disposition', `attachment; filename="biography.docx"; filename*=UTF-8''${encodeURIComponent(name)}`);
+  res.send(buf);
+}));
+
+// Word export of the "បញ្ជីរាយឈ្មោះឯកសារ" checklist (9 documents for the Administration and HR office)
+api.post('/checklist-docx', need(), h(async (req, res) => {
+  const b = req.body || {};
+  const items = JSON.parse(checklist(b.items) || '[]').map((x, i) => ({ ...x, date: String((b.items[i] || {}).dateText || x.date || '').slice(0, 60) }));
+  const buf = await buildChecklistDocx({ year: String(b.year || ''), name: String(b.name || '').slice(0, 120), items });
+  const name = String(b.filename || 'checklist').replace(/[\\/:*?"<>|\r\n]+/g, '_').slice(0, 120) + '.docx';
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  res.setHeader('Content-Disposition', `attachment; filename="checklist.docx"; filename*=UTF-8''${encodeURIComponent(name)}`);
   res.send(buf);
 }));
 

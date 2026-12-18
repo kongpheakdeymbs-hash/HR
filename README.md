@@ -12,6 +12,7 @@ Node.js (Express) + MySQL.
 - **Approval:** every saved change becomes "Pending approval" until an Approver approves it or returns it with a reason.
 - **Print CV:** print or save as PDF, or download a file that opens in Word.
 - **ជីវប្រវត្តិសង្ខេប (Word):** one click fills the hospital's 2-page biography form as a .docx file (fonts Khmer OS Siemreap and Khmer OS Muol Light).
+- **បញ្ជីឯកសារ ១-៩ (Word):** each staff member has a checklist of the 9 documents for the Administration and HR office (have / missing, reason, date to hand in). The dashboard, staff list and profile warn about anyone missing documents, and one click exports the filled list as a .docx in the hospital's layout.
 - **Users** and **Activity log** pages (admin only), plus JSON backup and import.
 
 ## Install (Windows, Mac or Linux)

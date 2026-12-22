@@ -14,6 +14,7 @@ const { rateLimit } = require('express-rate-limit');
 const { dbConfig, resolveDbConfig, ensureSchema } = require('./lib/db');
 const { buildBioDocx } = require('./lib/bio-docx');
 const { buildChecklistDocx } = require('./lib/checklist-docx');
+const tg = require('./lib/telegram-backup');
 
 const env = process.env;
 const PORT = +env.PORT || 3000;
@@ -290,6 +291,20 @@ api.post('/checklist-docx', need(), h(async (req, res) => {
   res.send(buf);
 }));
 
+// Backup to Telegram: settings (admin only; the bot token is never sent back) and "send now"
+const tgFail = e => fail(e.code === 400 ? 400 : 502, e.message);
+api.get('/tg', need('admin'), h(async (req, res) => res.json(await tg.publicSettings(pool))));
+api.post('/tg_save', need('admin'), h(async (req, res) => {
+  try { await tg.saveSettings(pool, req.body || {}); } catch (e) { tgFail(e); }
+  await audit(pool, req, null, 'telegram settings');
+  res.json(await tg.publicSettings(pool));
+}));
+api.post('/tg_send', need('admin'), rateLimit({ windowMs: 60 * 1000, limit: 3, message: { error: 'Wait a minute before sending again.' } }), h(async (req, res) => {
+  let out; try { out = await tg.send(pool, full, 'manual'); } catch (e) { tgFail(e); }
+  await audit(pool, req, null, 'telegram backup', out.count + ' records');
+  res.json({ ...out, settings: await tg.publicSettings(pool) });
+}));
+
 api.get('/users', need('admin'), h(async (req, res) => {
   const [users] = await pool.query('SELECT id, username, full_name AS name, role, active, last_login AS lastLogin FROM users ORDER BY username');
   res.json({ users });
@@ -352,4 +367,5 @@ app.use((err, req, res, next) => {
   }
   pool = mysql.createPool({ ...DB, dateStrings: true, connectionLimit: 10 });
   app.listen(PORT, '0.0.0.0', () => console.log(`Luang Mè HR system running on port ${PORT}`));
+  tg.startSchedule(() => pool, full);
 })();

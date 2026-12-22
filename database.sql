@@ -128,3 +128,8 @@ CREATE TABLE IF NOT EXISTS audit_log (
 -- If you import this file by hand, run: npm run reset-admin   afterwards to set the admin password.
 INSERT IGNORE INTO users (username, password_hash, full_name, role, must_change_pw)
 VALUES ('admin', '__ADMIN_HASH__', 'System administrator', 'admin', 1);
+
+CREATE TABLE IF NOT EXISTS app_settings (
+  k VARCHAR(50) NOT NULL PRIMARY KEY,
+  v TEXT NULL
+) DEFAULT CHARSET=utf8mb4;

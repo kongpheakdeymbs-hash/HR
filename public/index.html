@@ -368,7 +368,30 @@ function approvals(){
 function backup(){
   $('#main').innerHTML=`<div class="top"><div><h1>${esc(T(['បម្រុងទុក និងនាំចេញ','Backup & export']))}</h1><p class="sub">${esc(T(['រក្សាច្បាប់ចម្លងទិន្នន័យបុគ្គលិកទាំងអស់ជាឯកសារ','Keep a copy of every staff record as a file']))}</p></div><button class="menu-btn ghost" data-act="menu">☰</button></div>
   <div class="grid2"><div class="card"><h2>${esc(T(['នាំចេញ','Export']))}</h2><p>${staff.size} ${esc(T(['កំណត់ត្រា','records']))}</p><div class="bar2" style="justify-content:flex-start"><button type="button" class="pri" data-act="json">${esc(T(['ទាញយក JSON (បម្រុងទុកពេញលេញ)','Download JSON (full backup)']))}</button><button type="button" class="ghost" data-act="csv">${esc(T(['ទាញយក CSV (Excel)','Download CSV (Excel)']))}</button></div></div>
-  <div class="card"><h2>${esc(T(['នាំចូល','Import']))}</h2><p>${esc(T(['ជ្រើសឯកសារ JSON ដែលបានបម្រុងទុក។ កំណត់ត្រាដែលមាន id ដូចគ្នានឹងត្រូវជំនួស។','Choose a JSON backup. Records with the same id are replaced.']))}</p><input type="file" accept=".json,application/json" id="importIn"></div></div>`;
+  <div class="card"><h2>${esc(T(['នាំចូល','Import']))}</h2><p>${esc(T(['ជ្រើសឯកសារ JSON ដែលបានបម្រុងទុក។ កំណត់ត្រាដែលមាន id ដូចគ្នានឹងត្រូវជំនួស។','Choose a JSON backup. Records with the same id are replaced.']))}</p><input type="file" accept=".json,.gz,application/json,application/gzip" id="importIn"></div></div>
+  ${can('admin')?`<div class="card" style="margin-top:18px" id="tgCard"><p class="empty">…</p></div>`:''}`;
+  if(can('admin'))tgCard();
+}
+/* ---------- backup to Telegram (admin) ---------- */
+async function tgCard(){
+  let s;try{s=await api('tg')}catch(e){return}
+  const el=$('#tgCard');if(!el)return;
+  const hours=Array.from({length:24},(_,h)=>`<option value="${h}"${s.hour===h?' selected':''}>${String(h).padStart(2,'0')}:00</option>`).join('');
+  el.innerHTML=`<h2>${esc(T(['បម្រុងទុកទៅ Telegram','Backup to Telegram']))}</h2>
+  <p class="sub" style="margin-top:0">${esc(T(['ប្រព័ន្ធនឹងផ្ញើឯកសារបម្រុងទុក (JSON) នៃកំណត់ត្រាបុគ្គលិកទាំងអស់ ទៅកាន់ chat Telegram ដែលអ្នកជ្រើស រៀងរាល់ថ្ងៃ។ ឯកសារនេះមានព័ត៌មានផ្ទាល់ខ្លួន សូមប្រើ chat ឯកជនដែលមានតែអ្នកទទួលខុសត្រូវប៉ុណ្ណោះ។','The system sends a backup file (JSON) of every staff record to the Telegram chat you choose, every day. It holds personal data, so use a private chat that only responsible people can see.']))}</p>
+  <details style="margin:0 0 14px"><summary style="cursor:pointer;font-weight:600">${esc(T(['របៀបរៀបចំ (៣ ជំហាន)','How to set it up (3 steps)']))}</summary><ol style="margin:8px 0 0;padding-inline-start:20px;line-height:1.9">
+   <li>${esc(T(['ក្នុង Telegram បើក @BotFather ផ្ញើ /newbot ហើយចម្លង token ដែលវាផ្តល់ឱ្យ។','In Telegram, open @BotFather, send /newbot and copy the token it gives you.']))}</li>
+   <li>${esc(T(['ផ្ញើសារណាមួយទៅ bot ថ្មីរបស់អ្នក (ឬបន្ថែម bot ចូលក្រុមឯកជន)។','Send any message to your new bot (or add the bot to a private group).']))}</li>
+   <li>${esc(T(['រក Chat ID៖ បើក @userinfobot (សម្រាប់ chat ផ្ទាល់ខ្លួន) ឬបញ្ជូនសារពីក្រុមទៅ @userinfobot (សម្រាប់ក្រុម លេខចាប់ផ្តើមដោយ -100)។','Find the chat ID: open @userinfobot for your own chat, or forward a message from the group to it (group IDs start with -100).']))}</li></ol></details>
+  <div class="fields">
+   <div><label for="tgTok">Bot token ${s.hasToken?`<small style="color:var(--ok)">✓ ${esc(T(['បានរក្សាទុក','saved']))} ${esc(s.tokenHint)}</small>`:''}</label><input id="tgTok" type="password" autocomplete="off" placeholder="${esc(s.hasToken?T(['ទុកទទេ ដើម្បីរក្សា token ចាស់','Leave empty to keep the saved token']):'123456789:AA...')}"></div>
+   <div><label for="tgChat">Chat ID</label><input id="tgChat" value="${esc(s.chatId)}" placeholder="-1001234567890"></div>
+   <div><label for="tgHour">${esc(T(['ម៉ោងផ្ញើរៀងរាល់ថ្ងៃ (ម៉ោងកម្ពុជា)','Daily send time (Cambodia time)']))}</label><select id="tgHour">${hours}</select></div>
+   <div><label for="tgOn">${esc(T(['ផ្ញើដោយស្វ័យប្រវត្តិ','Send automatically']))}</label><select id="tgOn"><option value="1"${s.enabled?' selected':''}>${esc(T(['បើក · រៀងរាល់ថ្ងៃ','On · every day']))}</option><option value="0"${s.enabled?'':' selected'}>${esc(T(['បិទ','Off']))}</option></select></div>
+  </div>
+  <p style="margin:12px 0 0">${s.lastAt?`✓ ${esc(T(['ផ្ញើចុងក្រោយ៖ ','Last sent: ']))}<b>${esc(s.lastAt)}</b>`:esc(T(['មិនទាន់បានផ្ញើទេ','Not sent yet']))}</p>
+  ${s.lastError?`<p style="color:var(--acc);margin:6px 0 0">⚠ ${esc(s.lastError)}</p>`:''}
+  <div class="bar2" style="justify-content:flex-start"><button type="button" class="pri" data-act="tgsave">${esc(T(['រក្សាទុក','Save']))}</button><button type="button" class="ghost" data-act="tgsend"${s.hasToken&&s.chatId?'':' disabled'}>${esc(T(['ផ្ញើឥឡូវនេះ','Send backup now']))}</button></div>`;
 }
 
 /* ---------- dialog ---------- */
@@ -546,7 +569,7 @@ document.addEventListener('change',async e=>{
     const img=new Image(),u=URL.createObjectURL(e.target.files[0]);img.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,260/Math.max(img.width,img.height));c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
       const {o}=collect($('#tabBody'),personal);Object.assign(cur,o);cur.photo=c.toDataURL('image/jpeg',.82);dirty=true;render();URL.revokeObjectURL(u)};img.src=u}
   if(e.target.id==='importIn'&&e.target.files[0]){
-    let a;try{a=JSON.parse(await e.target.files[0].text());if(!Array.isArray(a))throw 0}catch(err){toast(T(['ឯកសារមិនត្រឹមត្រូវ','That file is not a valid backup']));return}
+    let a;try{const f=e.target.files[0];const txt=/\.gz$/i.test(f.name)?await new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))).text():await f.text();a=JSON.parse(txt);if(!Array.isArray(a))throw 0}catch(err){toast(T(['ឯកសារមិនត្រឹមត្រូវ','That file is not a valid backup']));return}
     try{const j=await api('import',{records:a});await refresh();toast(T(['បាននាំចូល ','Imported '])+j.imported);render()}catch(err){}}
 });
 document.addEventListener('click',async e=>{
@@ -587,6 +610,8 @@ document.addEventListener('click',async e=>{
       if(bad.length)toast(T(['សូមសរសេរមូលហេតុសម្រាប់ឯកសារលេខ ','Please write the reason for document no. '])+bad.join(', '));
       await saveRecord('checklist');break}
     case 'showmissing':if(location.hash.slice(1)==='missing')go('missing');else location.hash='missing';break;
+    case 'tgsave':try{await api('tg_save',{token:$('#tgTok').value,chatId:$('#tgChat').value,hour:+$('#tgHour').value,enabled:$('#tgOn').value==='1'});toast(T(['បានរក្សាទុក','Saved']));tgCard()}catch(e){}break;
+    case 'tgsend':b.disabled=true;toast(T(['កំពុងផ្ញើទៅ Telegram…','Sending to Telegram…']));try{const j=await api('tg_send',{});toast(T(['បានផ្ញើ ','Sent '])+j.count+T([' កំណត់ត្រា ទៅ Telegram',' records to Telegram']))}catch(e){}tgCard();break;
     case 'clearq':q={};page=0;list();break;
     case 'csv':csv();break;
     case 'json':try{const j=await api('export');saveFile('luang-me-staff-backup-'+new Date().toLocaleDateString('en-CA')+'.json',JSON.stringify(j.staff,null,1),'application/json')}catch(e){}break;

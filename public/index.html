@@ -100,6 +100,7 @@ dialog::backdrop{background:rgba(10,30,70,.35);backdrop-filter:blur(4px);-webkit
 #cv{background:#fff;color:#111;padding:28px;border-radius:10px}
 .menu-btn{display:none}
 .login{min-height:100vh;display:grid;place-items:center}
+#main.login-main{max-width:none;min-height:100vh;display:grid;place-items:center;padding:24px clamp(14px,3vw,40px)}#main.login-main>div{width:min(420px,100%)}
 @media(max-width:860px){.app{grid-template-columns:1fr}aside{position:fixed;inset:0 auto 0 0;width:270px;z-index:8;transform:translateX(-100%);transition:transform .2s;background:var(--glass2)}aside.open{transform:none}.menu-btn{display:inline-flex}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:12px}.stack td:empty{display:none}}
@@ -250,10 +251,10 @@ function themeUI(){
   $$('[data-tl]').forEach(x=>x.textContent=T(x.dataset.tl==='light'?['ភ្លឺ','Light']:['ងងឹត','Dark']));
 }
 /* ---------- views ---------- */
-function render(){if(!user)return loginView();$('#side').style.display='';$('.app').style.display='';nav();({dash,staff:list,approvals,backup,profile,users:usersView,audit:auditView}[view]||dash)();}
+function render(){if(!user)return loginView();$('#main').classList.remove('login-main');$('#side').style.display='';$('.app').style.display='';nav();({dash,staff:list,approvals,backup,profile,users:usersView,audit:auditView}[view]||dash)();}
 function loginView(){
-  $('#side').style.display='none';$('.app').style.display='block';
-  $('#main').innerHTML=`<div style="max-width:420px;margin:10vh auto 0"><div style="display:flex;gap:12px;align-items:center;margin-bottom:20px"><img src="logo.png" width="72" height="72" alt="" class="logo"><div><h1 style="font-size:26px">មន្ទីរពេទ្យ LUANG MÈ</h1><p class="sub" style="margin:0">${esc(T(['ប្រព័ន្ធគ្រប់គ្រងព័ត៌មានបុគ្គលិក','Staff information system']))}</p></div></div>
+  $('#side').style.display='none';$('.app').style.display='block';$('#main').classList.add('login-main');
+  $('#main').innerHTML=`<div><div style="display:flex;gap:12px;align-items:center;margin-bottom:20px"><img src="logo.png" width="72" height="72" alt="" class="logo"><div><h1 style="font-size:26px">មន្ទីរពេទ្យ LUANG MÈ</h1><p class="sub" style="margin:0">${esc(T(['ប្រព័ន្ធគ្រប់គ្រងព័ត៌មានបុគ្គលិក','Staff information system']))}</p></div></div>
   <form class="card" id="loginF"><div class="fields" style="grid-template-columns:1fr"><div><label for="lu">${esc(T(['ឈ្មោះអ្នកប្រើ','Username']))}</label><input id="lu" autocomplete="username" required></div><div><label for="lp">${esc(T(['ពាក្យសម្ងាត់','Password']))}</label><input id="lp" type="password" autocomplete="current-password" required></div></div><p id="lerr" style="color:var(--acc);min-height:1.5em;margin:10px 0 0"></p><button class="pri" style="width:100%">${esc(T(['ចូលប្រើប្រាស់','Sign in']))}</button></form>
   <div class="lang" style="margin:14px 0"><button type="button" data-lang="kh" class="${lang==='kh'?'on':''}" >ខ្មែរ</button><button type="button" data-lang="en" class="${lang==='en'?'on':''}" >English</button></div><div class="lang theme" style="margin:0"><button type="button" data-theme-set="light" aria-label="Light mode">☀ <span data-tl="light"></span></button><button type="button" data-theme-set="dark" aria-label="Dark mode">☾ <span data-tl="dark"></span></button></div></div>`;
   themeUI();

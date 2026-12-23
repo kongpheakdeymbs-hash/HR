@@ -134,7 +134,7 @@ const T=a=>Array.isArray(a)?(lang==='kh'?a[0]:a[1]):a;
 const O={
 gender:[['M','ប្រុស','Male'],['F','ស្រី','Female']],
 type:[['framework','មន្ត្រីក្របខណ្ឌ','Civil servant (framework)'],['probation','មន្ត្រីកម្មសិក្សា','Probationary officer'],['contract','បុគ្គលិកកិច្ចសន្យា','Contract staff'],['retired','មន្ត្រីចូលនិវត្តន៍','Retired']],
-dept:[['admin','ការិយាល័យរដ្ឋបាល និងបុគ្គលិក','Administration & HR'],['finance','ការិយាល័យហិរញ្ញវត្ថុ','Finance'],['emergency','ផ្នែកសង្គ្រោះបន្ទាន់','Emergency'],['opd','ផ្នែកពិគ្រោះជំងឺក្រៅ','Outpatient (OPD)'],['medicine','ផ្នែកជំងឺទូទៅ','Internal medicine'],['surgery','ផ្នែកវះកាត់','Surgery'],['maternity','ផ្នែកសម្ភព','Maternity'],['pediatrics','ផ្នែកកុមារ','Pediatrics'],['icu','ផ្នែកថែទាំពិសេស','Intensive care (ICU)'],['lab','មន្ទីរពិសោធន៍','Laboratory'],['radiology','ផ្នែករូបភាពវេជ្ជសាស្ត្រ','Radiology & imaging'],['pharmacy','ឱសថស្ថាន','Pharmacy'],['dental','ផ្នែកធ្មេញ','Dental'],['eye','ផ្នែកភ្នែក','Ophthalmology'],['nursing','ការិយាល័យគិលានុបដ្ឋាក','Nursing office'],['support','សេវាគាំទ្រ','Support services']],
+dept:[['opd','ផ្នែកពិគ្រោះជំងឺក្រៅ','Outpatient Department (OPD)'],['emergency','ផ្នែកសង្គ្រោះបន្ទាន់','Emergency Department'],['radiology','ផ្នែករូបភាពវេជ្ជសាស្ត្រ និងវិទ្យុសាស្ត្រអន្តរាគមន៍','Medical Imaging and Interventional Radiology'],['oncology','ផ្នែកជំងឺមហារីក និងព្យាបាលដោយកាំរស្មី','Oncology & Radiotherapy'],['lab','ផ្នែកមន្ទីរពិសោធន៍','Laboratory Department'],['pathology','អង្គភាពកាយវិភាគរោគវិទ្យា និងកោសិកាវិទ្យា','Anatomical Pathology and Cytology Unit'],['gyn_cancer','ផ្នែកវះកាត់មហារីករោគស្ត្រី','Gynecological cancer surgery'],['cancer_surgery','ផ្នែកវះកាត់ជំងឺមហារីក','Cancer surgical department'],['social','ផ្នែកសង្គមកិច្ច ធានារ៉ាប់រងសុខភាព និងសេវាអ្នកជំងឺ','Social Welfare, Health Insurance, and Patient Services Department'],['pharmacy','ឱសថស្ថាន','Pharmacy'],['endoscopy','ផ្នែកអង់ដូស្កុប','Endoscopy Department'],['icu','ផ្នែកសង្គ្រោះពិសេស និងដាក់ថ្នាំសណ្តំ','Intensive Care and Anesthesiology Department'],['admin','ការិយាល័យរដ្ឋបាល និងបុគ្គលិក','Office of Administration and Human Resources'],['technical','ការិយាល័យបច្ចេកទេស','Technical Office'],['finance','ការិយាល័យហិរញ្ញវត្ថុ','Finance Office']],
 position:[['director','ប្រធានមន្ទីរពេទ្យ','Hospital director'],['deputy','អនុប្រធានមន្ទីរពេទ្យ','Deputy director'],['head','ប្រធានផ្នែក','Head of department'],['vicehead','អនុប្រធានផ្នែក','Deputy head of department'],['specialist','វេជ្ជបណ្ឌិតឯកទេស','Medical specialist'],['doctor','វេជ្ជបណ្ឌិត','Medical doctor'],['medassist','គ្រូពេទ្យមធ្យម','Medical assistant'],['nurse','គិលានុបដ្ឋាក','Nurse'],['midwife','ឆ្មប','Midwife'],['pharmacist','ឱសថការី','Pharmacist'],['labtech','អ្នកបច្ចេកទេសមន្ទីរពិសោធន៍','Lab technician'],['radiographer','អ្នកបច្ចេកទេសវិទ្យុសាស្ត្រ','Radiographer'],['dentist','ទន្តបណ្ឌិត','Dentist'],['physio','អ្នកព្យាបាលដោយចលនា','Physiotherapist'],['adminstaff','មន្ត្រីរដ្ឋបាល','Administrative officer'],['accountant','គណនេយ្យករ','Accountant'],['it','មន្ត្រីព័ត៌មានវិទ្យា','IT officer'],['driver','អ្នកបើកបរ','Driver'],['cleaner','អ្នកអនាម័យ','Cleaner'],['security','សន្តិសុខ','Security guard']],
 marital:[['single','នៅលីវ','Single'],['married','រៀបការ','Married'],['divorced','លែងលះ','Divorced'],['widowed','ពោះម៉ាយ/មេម៉ាយ','Widowed']],
 alive:[['alive','នៅរស់','Living'],['dead','ស្លាប់','Deceased']],
@@ -147,7 +147,11 @@ award:[['letter','លិខិតសរសើរ','Letter of appreciation'],['me
 penalty:[['verbal','ការព្រមានផ្ទាល់មាត់','Verbal warning'],['written','ការស្តីបន្ទោសជាលាយលក្ខណ៍អក្សរ','Written reprimand'],['delay','ពន្យារការដំឡើងថ្នាក់','Delayed promotion'],['demote','ទម្លាក់ថ្នាក់','Demotion'],['suspend','ផ្អាកការងារ','Suspension'],['dismiss','បណ្តេញចេញ','Dismissal']],
 docType:[['cv','ប្រវត្តិរូប','CV'],['idcard','អត្តសញ្ញាណប័ណ្ណ','ID card'],['diploma','សញ្ញាបត្រ','Diploma'],['appoint','ប្រកាសតែងតាំង','Appointment'],['decision','សេចក្តីសម្រេច','Decision'],['contract','កិច្ចសន្យាការងារ','Employment contract'],['license','អាជ្ញាប័ណ្ណវិជ្ជាជីវៈ','Professional licence'],['medical','លិខិតបញ្ជាក់សុខភាព','Medical certificate'],['other','ផ្សេងៗ','Other']]
 };
-const opt=(n,v)=>{const o=(O[n]||[]).find(x=>x[0]===v);return o?T([o[1],o[2]]):(v||'')};
+// Departments no longer offered. Records saved with them keep their name until someone picks a new one.
+const OLD={dept:[['medicine','ផ្នែកជំងឺទូទៅ','Internal medicine'],['surgery','ផ្នែកវះកាត់','Surgery'],['maternity','ផ្នែកសម្ភព','Maternity'],['pediatrics','ផ្នែកកុមារ','Pediatrics'],['dental','ផ្នែកធ្មេញ','Dental'],['eye','ផ្នែកភ្នែក','Ophthalmology'],['nursing','ការិយាល័យគិលានុបដ្ឋាក','Nursing office'],['support','សេវាគាំទ្រ','Support services']]};
+const findOpt=(n,v)=>[...(O[n]||[]),...(OLD[n]||[])].find(x=>x[0]===v);
+const optsWith=(n,vals)=>[...O[n],...(OLD[n]||[]).filter(o=>vals.includes(o[0])).map(o=>[o[0],o[1]+' (ចាស់)',o[2]+' (old)'])];
+const opt=(n,v)=>{const o=findOpt(n,v);return o?T([o[1],o[2]]):(v||'')};
 
 /* ---------- field schemas ---------- */
 const F=(k,kh,en,t='text',o,req,w)=>({k,l:[kh,en],t,o,req,w});
@@ -225,7 +229,7 @@ const badge=a=>`<span class="badge b-${esc(a||'draft')}">${esc(T(APPROVAL[a]||AP
 function input(f,v){
   const id='f_'+f.k, l=`<label for="${id}">${esc(T(f.l))}${f.req?' <b>*</b>':''}</label>`;
   let el;
-  if(f.t==='sel')el=`<select id="${id}" data-k="${f.k}"><option value="">${esc(T(['-- ជ្រើសរើស --','-- Select --']))}</option>${O[f.o].map(o=>`<option value="${esc(o[0])}"${o[0]===v?' selected':''}>${esc(T([o[1],o[2]]))}</option>`).join('')}</select>`;
+  if(f.t==='sel')el=`<select id="${id}" data-k="${f.k}"><option value="">${esc(T(['-- ជ្រើសរើស --','-- Select --']))}</option>${optsWith(f.o,[v]).map(o=>`<option value="${esc(o[0])}"${o[0]===v?' selected':''}>${esc(T([o[1],o[2]]))}</option>`).join('')}</select>`;
   else if(f.t==='area')el=`<textarea id="${id}" data-k="${f.k}">${esc(v)}</textarea>`;
   else el=`<input id="${id}" data-k="${f.k}" type="${f.t==='num'?'number':f.t}" value="${esc(v)}">`;
   return `<div class="${f.w?'w':''}">${l}${el}</div>`;
@@ -282,7 +286,7 @@ function dash(){
   const all=[...staff.values()];
   const by=k=>all.filter(r=>r.type===k).length;
   const active=all.filter(r=>r.type!=='retired');
-  const rows=O.dept.map(d=>{const s=active.filter(r=>r.dept===d[0]);return {d,m:s.filter(r=>r.gender==='M').length,f:s.filter(r=>r.gender==='F').length}}).filter(x=>x.m+x.f);
+  const rows=optsWith('dept',active.map(r=>r.dept)).map(d=>{const s=active.filter(r=>r.dept===d[0]);return {d,m:s.filter(r=>r.gender==='M').length,f:s.filter(r=>r.gender==='F').length}}).filter(x=>x.m+x.f);
   const max=Math.max(1,...rows.map(x=>x.m+x.f));
   const pos=O.position.map(p=>({p,n:active.filter(r=>r.position===p[0]).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n).slice(0,8);
   const pend=all.filter(r=>r.approval==='pending').length;
@@ -309,7 +313,7 @@ function filtered(){
    .sort((a,b)=>String(a.staffNo||'').localeCompare(String(b.staffNo||''),undefined,{numeric:true}));
 }
 function list(){
-  const sel=(k,n,l)=>`<div><label for="q_${k}">${esc(T(l))}</label><select id="q_${k}" data-q="${k}"><option value="">${esc(T(['ទាំងអស់','All']))}</option>${(n==='approval'?Object.entries(APPROVAL).map(([a,b])=>[a,...b]):n==='docs'?[['missing','ខ្វះឯកសារ','Missing documents'],['complete','ឯកសារគ្រប់','Complete']]:O[n]).map(o=>`<option value="${esc(o[0])}"${q[k]===o[0]?' selected':''}>${esc(T([o[1],o[2]]))}</option>`).join('')}</select></div>`;
+  const sel=(k,n,l)=>`<div><label for="q_${k}">${esc(T(l))}</label><select id="q_${k}" data-q="${k}"><option value="">${esc(T(['ទាំងអស់','All']))}</option>${(n==='approval'?Object.entries(APPROVAL).map(([a,b])=>[a,...b]):n==='docs'?[['missing','ខ្វះឯកសារ','Missing documents'],['complete','ឯកសារគ្រប់','Complete']]:optsWith(n,[...staff.values()].map(r=>r[k]))).map(o=>`<option value="${esc(o[0])}"${q[k]===o[0]?' selected':''}>${esc(T([o[1],o[2]]))}</option>`).join('')}</select></div>`;
   $('#main').innerHTML=`<div class="top"><div><h1>${esc(T(['ស្វែងរកព័ត៌មានបុគ្គលិក','Staff search']))}</h1><p class="sub" id="cnt"></p></div><div style="display:flex;gap:8px"><button class="menu-btn ghost" data-act="menu">☰</button>${can('admin','hr')?`<button type="button" class="pri" data-go="new">+ ${esc(T(['បញ្ចូលថ្មី','Add staff']))}</button>`:''}</div></div>
   <div class="card"><div class="filters">
    <div style="grid-column:span 2"><label for="q_text">${esc(T(['ឈ្មោះ លេខបុគ្គលិក អត្តលេខ ឬលេខទូរស័ព្ទ','Name, staff no., ID or phone']))}</label><input id="q_text" data-q="text" type="search" value="${esc(q.text)}"></div>
@@ -425,7 +429,7 @@ async function saveRecord(section){
 const KHM=['មករា','កុម្ភៈ','មីនា','មេសា','ឧសភា','មិថុនា','កក្កដា','សីហា','កញ្ញា','តុលា','វិច្ឆិកា','ធ្នូ'];
 const khN=v=>String(v??'').replace(/\d/g,d=>'០១២៣៤៥៦៧៨៩'[d]);
 const kd=iso=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(iso||''))return {};const [y,m,d]=iso.split('-');return {d:khN(d),m:KHM[+m-1],y:khN(y),full:khN(d+'/'+m+'/'+y)}};
-const kOpt=(n,v)=>{const o=(O[n]||[]).find(x=>x[0]===v);return o?o[1]:(v||'')};
+const kOpt=(n,v)=>{const o=findOpt(n,v);return o?o[1]:(v||'')};
 function span(a,b){
   if(!a)return '';const s0=new Date(a),e0=b?new Date(b):null;if(!e0||isNaN(s0)||isNaN(e0))return '';
   let m=(e0.getFullYear()-s0.getFullYear())*12+e0.getMonth()-s0.getMonth();if(e0.getDate()<s0.getDate())m--;if(m<1)return khN(Math.max(1,Math.round((e0-s0)/864e5)))+' ថ្ងៃ';
@@ -533,11 +537,11 @@ function csv(){
 function sample(){
   const out=[];
   const S=[['LM-001','សុខ','ចាន់ធា','Sok','Chantha','M','1978-04-12','framework','admin','director','ក.៣',['md','Medicine','University of Health Sciences']],
-  ['LM-002','ម៉ៅ','សុភា','Mao','Sophea','F','1985-09-03','framework','maternity','midwife','ខ.២',['assoc','Midwifery','Regional Training Centre']],
-  ['LM-003','ជា','វិបុល','Chea','Vibol','M','1982-01-25','framework','surgery','specialist','ក.២',['spec','General surgery','University of Health Sciences']],
-  ['LM-004','លី','ស្រីនាង','Ly','Sreyneang','F','1993-06-18','framework','nursing','nurse','ខ.៣',['assoc','Nursing','Technical School for Medical Care']],
+  ['LM-002','ម៉ៅ','សុភា','Mao','Sophea','F','1985-09-03','framework','gyn_cancer','midwife','ខ.២',['assoc','Midwifery','Regional Training Centre']],
+  ['LM-003','ជា','វិបុល','Chea','Vibol','M','1982-01-25','framework','cancer_surgery','specialist','ក.២',['spec','General surgery','University of Health Sciences']],
+  ['LM-004','លី','ស្រីនាង','Ly','Sreyneang','F','1993-06-18','framework','icu','nurse','ខ.៣',['assoc','Nursing','Technical School for Medical Care']],
   ['LM-005','ហេង','ដារ៉ា','Heng','Dara','M','1990-11-02','contract','lab','labtech','',['bachelor','Medical laboratory','University of Health Sciences']],
-  ['LM-006','គឹម','ស្រីពៅ','Kim','Sreypov','F','1998-02-14','probation','pediatrics','nurse','ខ.៣',['assoc','Nursing','Technical School for Medical Care']],
+  ['LM-006','គឹម','ស្រីពៅ','Kim','Sreypov','F','1998-02-14','probation','opd','nurse','ខ.៣',['assoc','Nursing','Technical School for Medical Care']],
   ['LM-007','ពៅ','សំណាង','Pov','Samnang','M','1960-07-30','retired','pharmacy','pharmacist','ក.៣',['bachelor','Pharmacy','University of Health Sciences']]];
   S.forEach(s=>{const r={id:uid(),staffNo:s[0],lastKh:s[1],firstKh:s[2],lastEn:s[3],firstEn:s[4],gender:s[5],dob:s[6],type:s[7],dept:s[8],position:s[9],nationality:'ខ្មែរ',startDate:'2015-01-01',approval:'approved',sample:true,
    education:[{level:s[11][0],cert:'diploma',major:s[11][1],institution:s[11][2],country:'Cambodia'}],ranks:s[10]?[{refNo:'SAMPLE-'+s[0],refDate:'2020-01-01',refType:'prakas',rank:s[10],grade:'1'}]:[],positions:[{refNo:'SAMPLE-'+s[0],refDate:'2020-01-01',refType:'decision',position:s[9],dept:s[8]}],status:[{refNo:'SAMPLE-'+s[0],refDate:'2015-01-01',refType:'decision',status:s[7]==='retired'?'retired':'active'}]};

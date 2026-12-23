@@ -29,7 +29,7 @@ const MAIN = {staffNo:'staff_no',civilId:'civil_id',nid:'nid',lastKh:'last_kh',f
   fa_name:'fa_name',fa_nameEn:'fa_name_en',fa_dob:'fa_dob',fa_nationality:'fa_nationality',fa_job:'fa_job',fa_alive:'fa_alive',fa_phone:'fa_phone',fa_pob:'fa_pob',
   mo_name:'mo_name',mo_nameEn:'mo_name_en',mo_dob:'mo_dob',mo_nationality:'mo_nationality',mo_job:'mo_job',mo_alive:'mo_alive',mo_phone:'mo_phone',mo_pob:'mo_pob',
   sp_name:'sp_name',sp_nameEn:'sp_name_en',sp_marriageNo:'sp_marriage_no',sp_nid:'sp_nid',sp_dob:'sp_dob',sp_nationality:'sp_nationality',sp_job:'sp_job',sp_workplace:'sp_workplace',sp_phone:'sp_phone',sp_alive:'sp_alive',sp_pob:'sp_pob',sp_address:'sp_address',
-  religion:'religion',pobVillage:'pob_village',pobCommune:'pob_commune',pobDistrict:'pob_district',pobProvince:'pob_province',addrHouse:'addr_house',addrStreet:'addr_street',addrVillage:'addr_village',addrCommune:'addr_commune',addrDistrict:'addr_district',addrProvince:'addr_province',nidExpiry:'nid_expiry',generalEdu:'general_edu',techLevel:'tech_level',languages:'languages',fa_address:'fa_address',mo_address:'mo_address',gu_name:'gu_name',gu_gender:'gu_gender',gu_dob:'gu_dob',gu_pob:'gu_pob',gu_job:'gu_job',gu_phone:'gu_phone',gu_relation:'gu_relation',gu_address:'gu_address',docCheck:'doc_check',docYear:'doc_year'};
+  religion:'religion',pobVillage:'pob_village',pobCommune:'pob_commune',pobDistrict:'pob_district',pobProvince:'pob_province',addrHouse:'addr_house',addrStreet:'addr_street',addrVillage:'addr_village',addrCommune:'addr_commune',addrDistrict:'addr_district',addrProvince:'addr_province',nidExpiry:'nid_expiry',generalEdu:'general_edu',techLevel:'tech_level',languages:'languages',fa_address:'fa_address',mo_address:'mo_address',gu_name:'gu_name',gu_gender:'gu_gender',gu_dob:'gu_dob',gu_pob:'gu_pob',gu_job:'gu_job',gu_phone:'gu_phone',gu_relation:'gu_relation',gu_address:'gu_address',docCheck:'doc_check',docYear:'doc_year',profession:'profession',specialty:'specialty'};
 const LISTS = {
   children:['staff_children',{name:'name',nameEn:'name_en',birthCert:'birth_cert',nid:'nid',gender:'gender',dob:'dob',job:'job'}],
   education:['staff_education',{level:'level',cert:'cert',major:'major',institution:'institution',country:'country',start:'start_date',end:'end_date',duration:'duration'}],
@@ -186,7 +186,11 @@ api.post('/password', need(), h(async (req, res) => {
 
 api.get('/list', need(), h(async (req, res) => {
   const [rows] = await pool.query('SELECT * FROM staff ORDER BY staff_no');
-  res.json({ staff: rows.map(r => summary(r)) });
+  // status history (leave, resigned, ...) lets the dashboard count staff for any month
+  const [st] = await pool.query('SELECT staff_id, status, ref_date FROM staff_status ORDER BY staff_id, sort_order, id');
+  const hist = new Map();
+  for (const x of st) { if (!hist.has(x.staff_id)) hist.set(x.staff_id, []); hist.get(x.staff_id).push({ status: x.status, refDate: x.ref_date || '' }); }
+  res.json({ staff: rows.map(r => Object.assign(summary(r), { status: hist.get(r.id) || [] })) });
 }));
 
 api.get('/get', need(), h(async (req, res) => {

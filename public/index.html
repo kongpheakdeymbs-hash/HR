@@ -6,8 +6,8 @@
 <title>Luang Mè Hospital HR system</title>
 <meta name="claude:search" content="A human resources management system for a hospital, in Khmer and English. Staff can be searched and filtered, and each staff member has a profile with personal, family, education, status, rank, position, work experience, award, discipline and document records. Includes a dashboard of headcounts by staff type, department and gender, an approval queue for changes, and a printable staff CV. Similar to an HRMIS or personnel records system.">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('lm-theme')||'light'}catch(e){document.documentElement.dataset.theme='light'}</script>
-<link rel="icon" type="image/png" href="favicon.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png?v=2">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>:root{color-scheme:light dark;
@@ -41,7 +41,7 @@ button:disabled{opacity:.45;box-shadow:none;cursor:default}
 aside{background:var(--side);backdrop-filter:var(--frost);-webkit-backdrop-filter:var(--frost);border-inline-end:1px solid rgba(255,255,255,.22);padding:20px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px;color:var(--side-ink)}
 .brand{display:flex;gap:10px;align-items:center;margin:0 6px 20px}
 .brand .logo{flex:none}
-.logo{border-radius:12px;object-fit:cover;box-shadow:0 4px 14px rgba(160,120,20,.28);border:1px solid rgba(255,255,255,.7)}
+.logo{object-fit:contain}
 .brand b{display:block;font-size:17px;line-height:1.2;color:var(--side-ink)}.brand span{font-size:12px;color:var(--side-ink)}
 aside a{color:var(--side-ink);text-decoration:none;padding:10px 12px;border-radius:14px;display:flex;gap:12px;align-items:center;font-weight:600}
 aside a svg{flex:none;width:22px;height:22px;color:#fff}
@@ -152,7 +152,7 @@ aside,.noprint,#tip,.toast{display:none!important}.app{display:block}main{paddin
 <div class="app">
 <aside id="side">
   <div class="brand">
-    <img src="logo.png" width="44" height="44" alt="" class="logo">
+    <img src="logo.png?v=2" width="43" height="72" alt="" class="logo">
     <div><b>LUANG MÈ</b><span id="brandSub">មន្ទីរពេទ្យ · HR</span></div>
   </div>
   <nav id="nav"></nav>
@@ -307,7 +307,7 @@ function themeUI(){
 function render(){if(!user)return loginView();$('#main').classList.remove('login-main');$('#side').style.display='';$('.app').style.display='';nav();({dash,staff:list,approvals,backup,profile,users:usersView,audit:auditView,office:officeView}[view]||dash)();}
 function loginView(){
   $('#side').style.display='none';$('.app').style.display='block';$('#main').classList.add('login-main');
-  $('#main').innerHTML=`<div><div style="display:flex;gap:12px;align-items:center;margin-bottom:20px"><img src="logo.png" width="72" height="72" alt="" class="logo"><div><h1 style="font-size:26px">មន្ទីរពេទ្យ LUANG MÈ</h1><p class="sub" style="margin:0">${esc(T(['ប្រព័ន្ធគ្រប់គ្រងព័ត៌មានបុគ្គលិក','Staff information system']))}</p></div></div>
+  $('#main').innerHTML=`<div><div style="display:flex;gap:12px;align-items:center;margin-bottom:20px"><img src="logo.png?v=2" width="72" height="120" alt="" class="logo"><div><h1 style="font-size:26px">មន្ទីរពេទ្យ LUANG MÈ</h1><p class="sub" style="margin:0">${esc(T(['ប្រព័ន្ធគ្រប់គ្រងព័ត៌មានបុគ្គលិក','Staff information system']))}</p></div></div>
   <form class="card" id="loginF"><div class="fields" style="grid-template-columns:1fr"><div><label for="lu">${esc(T(['ឈ្មោះអ្នកប្រើ','Username']))}</label><input id="lu" autocomplete="username" required></div><div><label for="lp">${esc(T(['ពាក្យសម្ងាត់','Password']))}</label><input id="lp" type="password" autocomplete="current-password" required></div></div><p id="lerr" style="color:var(--acc);min-height:1.5em;margin:10px 0 0"></p><button class="pri" style="width:100%">${esc(T(['ចូលប្រើប្រាស់','Sign in']))}</button></form>
   <div class="lang" style="margin:14px 0"><button type="button" data-lang="kh" class="${lang==='kh'?'on':''}" >ខ្មែរ</button><button type="button" data-lang="en" class="${lang==='en'?'on':''}" >English</button></div><div class="lang theme" style="margin:0"><button type="button" data-theme-set="light" aria-label="Light mode">☀ <span data-tl="light"></span></button><button type="button" data-theme-set="dark" aria-label="Dark mode">☾ <span data-tl="dark"></span></button></div></div>`;
   themeUI();
@@ -750,7 +750,7 @@ function cvHTML(r){
   const ph=r.photo&&r.photo.startsWith('data:image/')?`<img src="${esc(r.photo)}" style="width:100px;height:120px;object-fit:cover;border:1px solid #999">`:`<div style="width:100px;height:120px;border:1px solid #999;display:flex;align-items:center;justify-content:center;color:#999;font-size:12px">${esc(T(['រូបថត 4x6','Photo 4x6']))}</div>`;
   return `<div style="font-family:'Kantumruy Pro','Khmer OS Battambang',sans-serif;color:#111;font-size:14px;line-height:1.5">
   <div style="text-align:center"><b>ព្រះរាជាណាចក្រកម្ពុជា</b><br>ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:10px"><div style="display:flex;gap:10px;align-items:center"><img src="${esc(location.origin)}/logo.png" style="width:64px;height:64px;border-radius:8px" alt=""><div><b>មន្ទីរពេទ្យ LUANG MÈ</b><br>${esc(T(['ការិយាល័យរដ្ឋបាល និងបុគ្គលិក','Administration & HR office']))}</div></div>${ph}</div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:10px"><div style="display:flex;gap:10px;align-items:center"><img src="${esc(location.origin)}/logo.png?v=2" style="width:60px;height:100px;object-fit:contain" alt=""><div><b>មន្ទីរពេទ្យ LUANG MÈ</b><br>${esc(T(['ការិយាល័យរដ្ឋបាល និងបុគ្គលិក','Administration & HR office']))}</div></div>${ph}</div>
   <h2 style="text-align:center;margin:8px 0 2px">${esc(T(['ប្រវត្តិរូបមន្ត្រី','Staff curriculum vitae']))}</h2>
   ${sec(T(['ក. ព័ត៌មានផ្ទាល់ខ្លួន','A. Personal details']))}<table style="width:100%">${personal.map(f=>row(f.l,show(f,r[f.k]))).join('')}</table>
   ${sec(T(['ខ. ព័ត៌មានគ្រួសារ','B. Family']))}<table style="width:100%">${row(['ឪពុក','Father'],[r.fa_name,r.fa_nameEn&&'('+r.fa_nameEn+')',r.fa_job,opt('alive',r.fa_alive)].filter(Boolean).join(' · '))}${row(['ម្តាយ','Mother'],[r.mo_name,r.mo_nameEn&&'('+r.mo_nameEn+')',r.mo_job,opt('alive',r.mo_alive)].filter(Boolean).join(' · '))}${row(['សហព័ទ្ធ','Spouse'],[r.sp_name,r.sp_nameEn&&'('+r.sp_nameEn+')',r.sp_job,r.sp_workplace].filter(Boolean).join(' · '))}</table>

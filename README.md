@@ -5,7 +5,7 @@ Node.js (Express) + MySQL.
 
 ## What it does
 
-- **Sign in with roles:** Administrator (everything), HR officer (add and edit staff), Approver (approve changes), Viewer (read only).
+- **Sign in with roles:** Administrator (everything), HR officer (add and edit staff), Approver (approve changes), Viewer (read only), Administration Office (only the letters page; no access to HR pages or records).
 - **Dashboard (monthly report):** total staff with women and men, new staff, leave without pay, resigned and terminated for the chosen month; staff by type, medical and non-medical, doctor specialty, profession and department. Click a number to see the names, or print it as PDF. Counts come from the start date and the **Status** tab of each record, so record leave, resignation and termination there.
 - **Staff search:** filter by name, staff no., ID, phone, sex, type, department, position, approval and birth date. Export to CSV (Excel).
 - **Staff profile with 12 tabs:** personal, parents, spouse, children, education, status, rank & grade, position, work experience, awards, discipline, documents (with PDF/JPG/PNG upload).
@@ -13,6 +13,7 @@ Node.js (Express) + MySQL.
 - **Print CV:** print or save as PDF, or download a file that opens in Word.
 - **ជីវប្រវត្តិសង្ខេប (Word):** one click fills the hospital's 2-page biography form as a .docx file (fonts Khmer OS Siemreap and Khmer OS Muol Light).
 - **បញ្ជីឯកសារ ១-៩ (Word):** each staff member has a checklist of the 9 documents for the Administration and HR office (have / missing, reason, date to hand in). The dashboard, staff list and profile warn about anyone missing documents, and one click exports the filled list as a .docx in the hospital's layout.
+- **Administration Office letters (Word):** pick a staff member and issue a វិញ្ញាបនបត្ររដ្ឋបាល, a លិខិតបញ្ជាក់ (photo and salary) or an English Certification of Administration in the hospital's own layout. The app fills in the record, suggests the next letter number for the year, and keeps a list of issued letters with their 3-month validity. For Administrator, HR officer and Administration Office accounts. These letters are in the MySQL database but not in the JSON or Telegram backup, which hold staff records only.
 - **Backup to Telegram:** on Backup & export, an admin adds a Telegram bot token and chat ID; the system then sends a full JSON backup of every staff record to that chat once a day at the chosen hour (Cambodia time), and "Send backup now" sends one at once. Import restores it.
 - **Users** and **Activity log** pages (admin only), plus JSON backup and import.
 

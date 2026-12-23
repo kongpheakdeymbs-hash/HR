@@ -14,6 +14,7 @@ const { rateLimit } = require('express-rate-limit');
 const { dbConfig, resolveDbConfig, ensureSchema } = require('./lib/db');
 const { buildBioDocx } = require('./lib/bio-docx');
 const { buildChecklistDocx } = require('./lib/checklist-docx');
+const { buildLetterDocx, LETTER_KINDS, LETTER_FIELDS } = require('./lib/letter-docx');
 const tg = require('./lib/telegram-backup');
 
 const env = process.env;
@@ -42,7 +43,9 @@ const LISTS = {
   documents:['staff_documents',{code:'code',docType:'doc_type',refNo:'ref_no',refDate:'ref_date',name:'name',link:'link',filePath:'file_path',fileName:'file_name'}],
 };
 const SECTIONS = ['personal','parents','spouse','guarantor','checklist',...Object.keys(LISTS)];
-const ROLES = ['admin','hr','approver','viewer'];
+const ROLES = ['admin','hr','approver','viewer','office'];
+// 'office' (Administration Office) may only work with letters: every HR page and record is closed to it.
+const HR_VIEW = ['admin','hr','approver','viewer'], LETTER_ROLES = ['admin','hr','office'];
 
 /* ---------- helpers ---------- */
 class HttpError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
@@ -184,7 +187,7 @@ api.post('/password', need(), h(async (req, res) => {
   res.json({ ok: true });
 }));
 
-api.get('/list', need(), h(async (req, res) => {
+api.get('/list', need(...HR_VIEW), h(async (req, res) => {
   const [rows] = await pool.query('SELECT * FROM staff ORDER BY staff_no');
   // status history (leave, resigned, ...) lets the dashboard count staff for any month
   const [st] = await pool.query('SELECT staff_id, status, ref_date FROM staff_status ORDER BY staff_id, sort_order, id');
@@ -193,7 +196,7 @@ api.get('/list', need(), h(async (req, res) => {
   res.json({ staff: rows.map(r => Object.assign(summary(r), { status: hist.get(r.id) || [] })) });
 }));
 
-api.get('/get', need(), h(async (req, res) => {
+api.get('/get', need(...HR_VIEW), h(async (req, res) => {
   const r = await full(pool, String(req.query.id || ''));
   if (!r) fail(404, 'Not found');
   res.json({ staff: r });
@@ -264,7 +267,7 @@ api.post('/upload', need('admin', 'hr'), upload.single('file'), h(async (req, re
   res.json({ filePath: id, fileName: Buffer.from(f.originalname, 'latin1').toString('utf8').slice(0, 200) });
 }));
 
-api.get('/file', need(), h(async (req, res) => {
+api.get('/file', need(...HR_VIEW), h(async (req, res) => {
   const p = path.basename(String(req.query.p || ''));
   const [[d]] = await pool.query('SELECT file_name FROM staff_documents WHERE file_path=? LIMIT 1', [p]);
   const [[f]] = await pool.query('SELECT mime, data FROM stored_files WHERE id=?', [p]);
@@ -275,7 +278,7 @@ api.get('/file', need(), h(async (req, res) => {
 }));
 
 // Word export of the "ជីវប្រវត្តិសង្ខេប" form, filled from the values the app sends
-api.post('/bio-docx', need(), h(async (req, res) => {
+api.post('/bio-docx', need(...HR_VIEW), h(async (req, res) => {
   const bio = req.body.bio; if (!bio || typeof bio !== 'object') fail(400, 'No data');
   const buf = await buildBioDocx(bio);
   const name = String(req.body.filename || 'biography').replace(/[\\/:*?"<>|\r\n]+/g, '_').slice(0, 120) + '.docx';
@@ -285,13 +288,90 @@ api.post('/bio-docx', need(), h(async (req, res) => {
 }));
 
 // Word export of the "បញ្ជីរាយឈ្មោះឯកសារ" checklist (9 documents for the Administration and HR office)
-api.post('/checklist-docx', need(), h(async (req, res) => {
+api.post('/checklist-docx', need(...HR_VIEW), h(async (req, res) => {
   const b = req.body || {};
   const items = JSON.parse(checklist(b.items) || '[]').map((x, i) => ({ ...x, date: String((b.items[i] || {}).dateText || x.date || '').slice(0, 60) }));
   const buf = await buildChecklistDocx({ year: String(b.year || ''), name: String(b.name || '').slice(0, 120), items });
   const name = String(b.filename || 'checklist').replace(/[\\/:*?"<>|\r\n]+/g, '_').slice(0, 120) + '.docx';
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   res.setHeader('Content-Disposition', `attachment; filename="checklist.docx"; filename*=UTF-8''${encodeURIComponent(name)}`);
+  res.send(buf);
+}));
+
+// Administration Office letters: the list of issued letters, saving one, and its Word file.
+// They can hold a salary, so only admin, HR and the Administration Office may see them.
+const letterRow = r => ({ id: r.id, kind: r.kind, year: r.year, seq: r.seq, staffId: r.staff_id, staffNo: r.staff_no || '', staffName: r.staff_name,
+  signDate: r.sign_date || '', withPhoto: !!r.with_photo, data: JSON.parse(r.data), by: r.by_name || '', createdAt: ms(r.created_at) });
+const LETTER_SQL = "SELECT l.*, COALESCE(NULLIF(u.full_name,''), u.username) AS by_name FROM letters l LEFT JOIN users u ON u.id=l.created_by";
+// The only staff details an Administration Office account gets: what is printed on the letters.
+const LETTER_STAFF = ['staffNo','lastKh','firstKh','lastEn','firstEn','gender','dob','nationality','civilId','position','profession','specialty','techLevel','startDate',
+  'pob','pobVillage','pobCommune','pobDistrict','pobProvince','address','addrHouse','addrStreet','addrVillage','addrCommune','addrDistrict','addrProvince'];
+const LEFT = ['transfer','retired','resigned','terminated','deceased'];
+api.get('/letter_staff', need(...LETTER_ROLES), h(async (req, res) => {
+  const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);   // Cambodia
+  const [rows] = await pool.query(`SELECT id, type, approval, photo IS NOT NULL AS has_photo, ${LETTER_STAFF.map(k => q(MAIN[k])).join(',')} FROM staff ORDER BY staff_no`);
+  const [st] = await pool.query("SELECT staff_id, status, ref_date FROM staff_status WHERE ref_date IS NULL OR ref_date<=? ORDER BY COALESCE(ref_date,''), sort_order, id", [today]);
+  const last = new Map(st.map(x => [x.staff_id, x.status]));
+  res.json({ staff: rows.map(r => ({ id: r.id, ...toJson(r, Object.fromEntries(LETTER_STAFF.map(k => [k, MAIN[k]]))), approval: r.approval, hasPhoto: !!r.has_photo,
+    working: !(r.start_date > today) && !LEFT.includes(last.get(r.id)) && r.type !== 'retired' })) });
+}));
+
+api.get('/letters', need(...LETTER_ROLES), h(async (req, res) => {
+  const [rows] = await pool.query(LETTER_SQL + ' ORDER BY l.id DESC');
+  res.json({ letters: rows.map(letterRow) });
+}));
+
+api.post('/letter_save', need(...LETTER_ROLES), h(async (req, res) => {
+  const b = req.body || {}, id = +b.id || 0;
+  if (!Object.hasOwn(LETTER_KINDS, String(b.kind))) fail(400, 'Unknown letter');
+  const year = +b.year, seq = b.seq === '' || b.seq == null ? null : +b.seq;
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) fail(400, 'Enter the year as 4 digits');
+  if (seq !== null && (!Number.isInteger(seq) || seq < 1 || seq > 999999)) fail(400, 'The letter number must be a whole number');
+  const signDate = val(b.signDate, 'date');
+  const [[st]] = await pool.query('SELECT id, staff_no, last_kh, first_kh FROM staff WHERE id=?', [String(b.staffId || '')]);
+  let old = null;
+  if (id) { [[old]] = await pool.query('SELECT * FROM letters WHERE id=?', [id]); if (!old) fail(404, 'Not found'); }
+  if (!st && !(old && old.staff_id === b.staffId)) fail(400, 'Choose a staff member');
+  const src = b.data && typeof b.data === 'object' ? b.data : {};
+  const data = Object.fromEntries(LETTER_FIELDS.map(k => [k, typeof src[k] === 'string' ? src[k].trim().slice(0, 400) : '']));
+  const row = { kind: b.kind, year, seq, staff_id: st ? st.id : old.staff_id, staff_no: st ? st.staff_no : old.staff_no,
+    staff_name: st ? `${st.last_kh} ${st.first_kh}` : old.staff_name, sign_date: signDate, with_photo: b.withPhoto ? 1 : 0, data: JSON.stringify(data) };
+  let out = id;
+  try {
+    if (id) await pool.query('UPDATE letters SET ? WHERE id=?', [row, id]);
+    else [{ insertId: out }] = await pool.query('INSERT INTO letters SET ?', [{ ...row, created_by: req.session.user.id }]);
+  } catch (e) { if (e.code === 'ER_DUP_ENTRY') fail(409, `Number ${seq} is already used on another letter of this kind in ${year}`); throw e; }
+  await audit(pool, req, row.staff_id, id ? 'letter edit' : 'letter', `${row.kind} ${seq ?? '-'}/${year}`);
+  const [[r]] = await pool.query(LETTER_SQL + ' WHERE l.id=?', [out]);
+  res.json({ letter: letterRow(r) });
+}));
+
+api.post('/letter_delete', need('admin'), h(async (req, res) => {
+  const [[r]] = await pool.query('SELECT * FROM letters WHERE id=?', [+req.body.id || 0]);
+  if (!r) fail(404, 'Not found');
+  await pool.query('DELETE FROM letters WHERE id=?', [r.id]);
+  await audit(pool, req, r.staff_id, 'letter delete', `${r.kind} ${r.seq ?? '-'}/${r.year} ${r.staff_name}`);
+  res.json({ ok: true });
+}));
+
+// ?id= gives an issued letter; ?kind=&year=&era= gives the blank form
+api.get('/letter-docx', need(...LETTER_ROLES), h(async (req, res) => {
+  let d, name;
+  if (req.query.id) {
+    const [[r]] = await pool.query('SELECT * FROM letters WHERE id=?', [+req.query.id || 0]);
+    if (!r) fail(404, 'Not found');
+    const [[st]] = r.with_photo ? await pool.query('SELECT photo FROM staff WHERE id=?', [r.staff_id]) : [[]];
+    d = { kind: r.kind, number: r.seq ?? '', year: r.year, signDate: r.sign_date, data: JSON.parse(r.data), photo: st && st.photo };
+    name = [LETTER_KINDS[r.kind].file, r.seq ? `${String(r.seq).padStart(3, '0')}-${r.year}` : r.year, r.staff_name].join('-');
+  } else {
+    const kind = String(req.query.kind);
+    if (!Object.hasOwn(LETTER_KINDS, kind) || !/^20\d\d$/.test(String(req.query.year))) fail(400, 'Unknown letter');
+    d = { kind, year: req.query.year, data: { era: String(req.query.era || '').slice(0, 80) } };
+    name = LETTER_KINDS[kind].file;
+  }
+  const buf = await buildLetterDocx(d);
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  res.setHeader('Content-Disposition', `attachment; filename="letter.docx"; filename*=UTF-8''${encodeURIComponent(name.replace(/[\\/:*?"<>|\r\n]+/g, '_').slice(0, 120) + '.docx')}`);
   res.send(buf);
 }));
 
@@ -320,7 +400,10 @@ api.post('/user_save', need('admin'), h(async (req, res) => {
   const pw = String(b.password || '');
   if (b.id) {
     if (+b.id === me.id && (role !== 'admin' || !active)) fail(400, 'You cannot remove your own admin access');
+    const [[was]] = await pool.query('SELECT role, active FROM users WHERE id=?', [+b.id]);
     await pool.query('UPDATE users SET full_name=?, role=?, active=? WHERE id=?', [name, role, active, +b.id]);
+    // the role is kept in the sign-in session, so sign the person out when it changes or the account is closed
+    if (was && (was.role !== role || was.active !== active)) await pool.query('DELETE FROM sessions WHERE data LIKE ?', [`%"user":{"id":${+b.id},%`]);
     if (pw) {
       if (pw.length < 8) fail(400, 'Password must be at least 8 characters');
       await pool.query('UPDATE users SET password_hash=?, must_change_pw=1 WHERE id=?', [await bcrypt.hash(pw, 10), +b.id]);

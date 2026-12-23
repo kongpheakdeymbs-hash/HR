@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS users (
   username VARCHAR(50) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
   full_name VARCHAR(120) NOT NULL DEFAULT '',
-  role ENUM('admin','hr','approver','viewer') NOT NULL DEFAULT 'viewer',
+  role ENUM('admin','hr','approver','viewer','office') NOT NULL DEFAULT 'viewer',
   active TINYINT(1) NOT NULL DEFAULT 1,
   must_change_pw TINYINT(1) NOT NULL DEFAULT 0,
   last_login DATETIME NULL,

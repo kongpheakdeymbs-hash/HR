@@ -51,6 +51,31 @@ The repo has a `Dockerfile`, so KOOMPI Cloud can build it straight from GitHub.
 
 Uploaded documents are stored inside MySQL, so they survive restarts and redeploys.
 
+## Deploy on Railway
+
+Railway builds the `Dockerfile` by itself. No Railway config file is needed.
+
+1. In a Railway project, add a **MySQL** database, then a service from this GitHub repository.
+2. Set these variables on the website service:
+   - `DATABASE_URL` = `${{MySQL.MYSQL_URL}}` (Railway fills in the private address; use the database service's own name if it is not `MySQL`).
+   - `SESSION_SECRET` = a long random text.
+   - `COOKIE_SECURE` = `true`
+   - `PORT` = `3000`
+3. In the service settings, set the health check path to `/api/health`, then generate a public domain for port 3000.
+4. Turn on backups for the MySQL service.
+
+### Moving the data from an old server
+
+`npm run copy-db` copies staff, uploaded documents, accounts, settings and the activity log, then compares every table with the original.
+The old database is only read. It stops without changing anything if the new database already has staff.
+
+- `SOURCE_DATABASE_URL` = the old MySQL connection string
+- `DATABASE_URL` = the new one
+
+To run it on the first Railway start, set `SOURCE_DATABASE_URL` and use the start command `sh -c "node scripts/copy-db.js && node server.js"`.
+The old database must accept connections from the internet. If it does not, run the command on the old server instead, with `DATABASE_URL` set to Railway's `MYSQL_PUBLIC_URL`.
+Afterwards remove `SOURCE_DATABASE_URL` and the start command, and turn off the Telegram backup on the old site so that only one is sent.
+
 ## Files
 
 | File | What it is |
@@ -61,6 +86,7 @@ Uploaded documents are stored inside MySQL, so they survive restarts and redeplo
 | `Dockerfile` | Container build for KOOMPI Cloud or any Docker host |
 | `lib/db.js` | Database settings and automatic table setup |
 | `scripts/setup-db.js` | Creates the database |
+| `scripts/copy-db.js` | Copies all data from an old database to a new one |
 | `scripts/reset-admin.js` | `npm run reset-admin` resets the admin password to admin123 if it is lost |
 
 ## Running it for real

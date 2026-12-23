@@ -71,6 +71,7 @@ The old database is only read. It stops without changing anything if the new dat
 
 - `SOURCE_DATABASE_URL` = the old MySQL connection string
 - `DATABASE_URL` = the new one
+- `KEEP_NEW_STAFF` = `true` to copy even if staff were already added on the new site, and keep them too
 
 To run it on the first Railway start, set `SOURCE_DATABASE_URL` and use the start command `sh -c "node scripts/copy-db.js && node server.js"`.
 The old database must accept connections from the internet. If it does not, run the command on the old server instead, with `DATABASE_URL` set to Railway's `MYSQL_PUBLIC_URL`.

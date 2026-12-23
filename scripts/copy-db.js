@@ -1,8 +1,9 @@
 // Copies all HR data (staff, documents, accounts, settings, activity log) from an old MySQL database to a new one.
 //   SOURCE_DATABASE_URL = the old database (only read, never changed)
 //   DATABASE_URL        = the new database
-// It refuses to run when the new database already holds staff, unless this same copy finished before
-// (then it does nothing), so it is safe to leave in a start command: node scripts/copy-db.js && node server.js
+// It refuses to run when the new database already holds staff. KEEP_NEW_STAFF=true copies anyway and keeps those
+// staff as well; it still stops if one of them has the same staff number or id as an old record.
+// Once a copy has finished, running it again does nothing, so it is safe to leave in a start command: node scripts/copy-db.js && node server.js
 'use strict';
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 const mysql = require('mysql2/promise');
@@ -20,6 +21,29 @@ async function columns(db, table) {
   return r.map(x => x.c);
 }
 
+const CHILDREN = TABLES.filter(t => t.startsWith('staff_'));
+
+/** Reads the staff that were added on the new site, with everything that belongs to them. */
+async function readKept(db) {
+  const kept = {};
+  for (const t of ['staff', ...CHILDREN, 'audit_log']) [kept[t]] = await db.query(`SELECT * FROM ${q(t)}`);
+  [kept.stored_files] = await db.query('SELECT * FROM stored_files WHERE id IN (SELECT file_path FROM staff_documents WHERE file_path IS NOT NULL)');
+  return kept;
+}
+async function writeKept(db, kept) {
+  for (const s of kept.staff) {
+    const [[same]] = await db.query('SELECT staff_no FROM staff WHERE staff_no = ? OR id = ?', [s.staff_no, s.id]);
+    if (same) throw new Error(`Staff number ${s.staff_no} is in both databases. Nothing was copied.`);
+  }
+  for (const t of ['staff', ...CHILDREN, 'stored_files', 'audit_log']) {
+    for (const row of kept[t]) {
+      const o = { ...row };
+      if (t !== 'staff' && t !== 'stored_files') delete o.id;                          // numbered again after the old rows
+      await db.query(`INSERT INTO ${q(t)} (${Object.keys(o).map(q).join(',')}) VALUES (?)`, [Object.values(o)]);
+    }
+  }
+}
+
 /** Rows and a content checksum of a table, over the given columns, so both sides can be compared. */
 async function fingerprint(db, table, cols) {
   const parts = cols.map(c => `COALESCE(SHA2(${q(c)}, 256), '-')`).join(',');
@@ -27,7 +51,7 @@ async function fingerprint(db, table, cols) {
   return { n: Number(r.n), s: String(r.s) };
 }
 
-async function copy(srcCfg, dstCfg, log = console.log) {
+async function copy(srcCfg, dstCfg, { keep = false, log = console.log } = {}) {
   if (srcCfg.host === dstCfg.host && srcCfg.port === dstCfg.port && srcCfg.database === dstCfg.database) throw new Error('The old and the new database are the same.');
   const dst0 = await resolveDbConfig(dstCfg, () => {});
   await ensureSchema(dst0, log);
@@ -38,14 +62,15 @@ async function copy(srcCfg, dstCfg, log = console.log) {
     const [[done]] = await dst.query('SELECT v FROM app_settings WHERE k = ?', [DONE]);
     if (done) { log(`Data was already copied on ${done.v}. Nothing to do.`); return false; }
     const [[{ n }]] = await dst.query('SELECT COUNT(*) AS n FROM staff');
-    if (Number(n)) throw new Error(`The new database already has ${n} staff records. Nothing was copied.`);
+    if (Number(n) && !keep) throw new Error(`The new database already has ${n} staff records. Nothing was copied.`);
 
     src = await mysql.createConnection({ ...await resolveDbConfig(srcCfg, () => {}), ...opts });
     await src.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
     await src.query('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY');
     await dst.beginTransaction();
     try {
-      for (const t of [...TABLES].reverse()) await dst.query(`DELETE FROM ${q(t)}`);   // only the starter admin account is there
+      const kept = Number(n) ? await readKept(dst) : null;
+      for (const t of [...TABLES].reverse()) await dst.query(`DELETE FROM ${q(t)}`);   // undone if anything below fails
       for (const t of TABLES) {
         const have = await columns(src, t);
         if (!have.length) { log(`${t}: not in the old database, skipped`); continue; }
@@ -62,6 +87,7 @@ async function copy(srcCfg, dstCfg, log = console.log) {
         if (a.n !== b.n || a.s !== b.s) throw new Error(`Table ${t} does not match after copying (${a.n} rows before, ${b.n} after).`);
         log(`${t}: ${b.n} rows copied and checked`);
       }
+      if (kept) { await writeKept(dst, kept); log(`${kept.staff.length} staff added on the new site were kept`); }
       await dst.query('INSERT INTO app_settings (k, v) VALUES (?, ?)', [DONE, new Date().toISOString()]);
       await dst.commit();
     } catch (e) { await dst.rollback(); throw e; }
@@ -74,5 +100,5 @@ module.exports = { copy };
 
 if (require.main === module) (async () => {
   if (!process.env.SOURCE_DATABASE_URL) { console.log('SOURCE_DATABASE_URL is not set, so there is nothing to copy.'); return; }
-  await copy(dbConfig({ DATABASE_URL: process.env.SOURCE_DATABASE_URL }), dbConfig());
+  await copy(dbConfig({ DATABASE_URL: process.env.SOURCE_DATABASE_URL }), dbConfig(), { keep: process.env.KEEP_NEW_STAFF === 'true' });
 })().catch(e => { console.error('Copy failed, the new database was left as it was:', e.message || e.code); process.exit(1); });

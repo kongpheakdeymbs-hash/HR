@@ -14,6 +14,7 @@ const { rateLimit } = require('express-rate-limit');
 const { dbConfig, resolveDbConfig, ensureSchema } = require('./lib/db');
 const { buildBioDocx } = require('./lib/bio-docx');
 const { buildChecklistDocx } = require('./lib/checklist-docx');
+const { buildLetterDocx, LETTER_KINDS, LETTER_FIELDS } = require('./lib/letter-docx');
 const tg = require('./lib/telegram-backup');
 
 const env = process.env;
@@ -292,6 +293,70 @@ api.post('/checklist-docx', need(), h(async (req, res) => {
   const name = String(b.filename || 'checklist').replace(/[\\/:*?"<>|\r\n]+/g, '_').slice(0, 120) + '.docx';
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   res.setHeader('Content-Disposition', `attachment; filename="checklist.docx"; filename*=UTF-8''${encodeURIComponent(name)}`);
+  res.send(buf);
+}));
+
+// Administration Office letters: the list of issued letters, saving one, and its Word file.
+// They can hold a salary, so only admin and HR may see them.
+const letterRow = r => ({ id: r.id, kind: r.kind, year: r.year, seq: r.seq, staffId: r.staff_id, staffNo: r.staff_no || '', staffName: r.staff_name,
+  signDate: r.sign_date || '', withPhoto: !!r.with_photo, data: JSON.parse(r.data), by: r.by_name || '', createdAt: ms(r.created_at) });
+const LETTER_SQL = "SELECT l.*, COALESCE(NULLIF(u.full_name,''), u.username) AS by_name FROM letters l LEFT JOIN users u ON u.id=l.created_by";
+api.get('/letters', need('admin', 'hr'), h(async (req, res) => {
+  const [rows] = await pool.query(LETTER_SQL + ' ORDER BY l.id DESC');
+  res.json({ letters: rows.map(letterRow) });
+}));
+
+api.post('/letter_save', need('admin', 'hr'), h(async (req, res) => {
+  const b = req.body || {}, id = +b.id || 0;
+  if (!Object.hasOwn(LETTER_KINDS, String(b.kind))) fail(400, 'Unknown letter');
+  const year = +b.year, seq = b.seq === '' || b.seq == null ? null : +b.seq;
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) fail(400, 'Enter the year as 4 digits');
+  if (seq !== null && (!Number.isInteger(seq) || seq < 1 || seq > 999999)) fail(400, 'The letter number must be a whole number');
+  const signDate = val(b.signDate, 'date');
+  const [[st]] = await pool.query('SELECT id, staff_no, last_kh, first_kh FROM staff WHERE id=?', [String(b.staffId || '')]);
+  let old = null;
+  if (id) { [[old]] = await pool.query('SELECT * FROM letters WHERE id=?', [id]); if (!old) fail(404, 'Not found'); }
+  if (!st && !(old && old.staff_id === b.staffId)) fail(400, 'Choose a staff member');
+  const src = b.data && typeof b.data === 'object' ? b.data : {};
+  const data = Object.fromEntries(LETTER_FIELDS.map(k => [k, typeof src[k] === 'string' ? src[k].trim().slice(0, 400) : '']));
+  const row = { kind: b.kind, year, seq, staff_id: st ? st.id : old.staff_id, staff_no: st ? st.staff_no : old.staff_no,
+    staff_name: st ? `${st.last_kh} ${st.first_kh}` : old.staff_name, sign_date: signDate, with_photo: b.withPhoto ? 1 : 0, data: JSON.stringify(data) };
+  let out = id;
+  try {
+    if (id) await pool.query('UPDATE letters SET ? WHERE id=?', [row, id]);
+    else [{ insertId: out }] = await pool.query('INSERT INTO letters SET ?', [{ ...row, created_by: req.session.user.id }]);
+  } catch (e) { if (e.code === 'ER_DUP_ENTRY') fail(409, `Number ${seq} is already used on another letter of this kind in ${year}`); throw e; }
+  await audit(pool, req, row.staff_id, id ? 'letter edit' : 'letter', `${row.kind} ${seq ?? '-'}/${year}`);
+  const [[r]] = await pool.query(LETTER_SQL + ' WHERE l.id=?', [out]);
+  res.json({ letter: letterRow(r) });
+}));
+
+api.post('/letter_delete', need('admin'), h(async (req, res) => {
+  const [[r]] = await pool.query('SELECT * FROM letters WHERE id=?', [+req.body.id || 0]);
+  if (!r) fail(404, 'Not found');
+  await pool.query('DELETE FROM letters WHERE id=?', [r.id]);
+  await audit(pool, req, r.staff_id, 'letter delete', `${r.kind} ${r.seq ?? '-'}/${r.year} ${r.staff_name}`);
+  res.json({ ok: true });
+}));
+
+// ?id= gives an issued letter; ?kind=&year=&era= gives the blank form
+api.get('/letter-docx', need('admin', 'hr'), h(async (req, res) => {
+  let d, name;
+  if (req.query.id) {
+    const [[r]] = await pool.query('SELECT * FROM letters WHERE id=?', [+req.query.id || 0]);
+    if (!r) fail(404, 'Not found');
+    const [[st]] = r.with_photo ? await pool.query('SELECT photo FROM staff WHERE id=?', [r.staff_id]) : [[]];
+    d = { kind: r.kind, number: r.seq ?? '', year: r.year, signDate: r.sign_date, data: JSON.parse(r.data), photo: st && st.photo };
+    name = [LETTER_KINDS[r.kind].file, r.seq ? `${String(r.seq).padStart(3, '0')}-${r.year}` : r.year, r.staff_name].join('-');
+  } else {
+    const kind = String(req.query.kind);
+    if (!Object.hasOwn(LETTER_KINDS, kind) || !/^20\d\d$/.test(String(req.query.year))) fail(400, 'Unknown letter');
+    d = { kind, year: req.query.year, data: { era: String(req.query.era || '').slice(0, 80) } };
+    name = LETTER_KINDS[kind].file;
+  }
+  const buf = await buildLetterDocx(d);
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  res.setHeader('Content-Disposition', `attachment; filename="letter.docx"; filename*=UTF-8''${encodeURIComponent(name.replace(/[\\/:*?"<>|\r\n]+/g, '_').slice(0, 120) + '.docx')}`);
   res.send(buf);
 }));
 

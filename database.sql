@@ -133,3 +133,16 @@ CREATE TABLE IF NOT EXISTS app_settings (
   k VARCHAR(50) NOT NULL PRIMARY KEY,
   v TEXT NULL
 ) DEFAULT CHARSET=utf8mb4;
+
+-- Letters issued by the Administration Office (certificates and confirmation letters), with their numbers.
+-- A letter keeps its own copy of what was printed and stays on the list if the staff record is deleted.
+CREATE TABLE IF NOT EXISTS letters (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  kind VARCHAR(20) NOT NULL, year SMALLINT NOT NULL, seq INT NULL,
+  staff_id VARCHAR(20) NULL, staff_no VARCHAR(30) NULL, staff_name VARCHAR(170) NOT NULL DEFAULT '',
+  sign_date DATE NULL, with_photo TINYINT(1) NOT NULL DEFAULT 0, data TEXT NOT NULL,
+  created_by INT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY letter_no (kind, year, seq), INDEX (staff_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

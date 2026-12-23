@@ -6,7 +6,7 @@ Node.js (Express) + MySQL.
 ## What it does
 
 - **Sign in with roles:** Administrator (everything), HR officer (add and edit staff), Approver (approve changes), Viewer (read only).
-- **Dashboard:** staff counts by type, sex, department and profession.
+- **Dashboard (monthly report):** total staff with women and men, new staff, leave without pay, resigned and terminated for the chosen month; staff by type, medical and non-medical, doctor specialty, profession and department. Click a number to see the names, or print it as PDF. Counts come from the start date and the **Status** tab of each record, so record leave, resignation and termination there.
 - **Staff search:** filter by name, staff no., ID, phone, sex, type, department, position, approval and birth date. Export to CSV (Excel).
 - **Staff profile with 12 tabs:** personal, parents, spouse, children, education, status, rank & grade, position, work experience, awards, discipline, documents (with PDF/JPG/PNG upload).
 - **Approval:** every saved change becomes "Pending approval" until an Approver approves it or returns it with a reason.

@@ -781,7 +781,7 @@ async function registerView(){
    <div><label for="rgType">${esc(T(['ប្រភេទលិខិត','Letter type']))}</label><select id="rgType">${typeOpts(reg.type,T(['ទាំងអស់','All']))}</select></div>
    <div><label for="rgText">${esc(T(['ស្វែងរកលេខ កម្មវត្ថុ ឬកន្លែងទទួល','Search number, subject or recipient']))}</label><input id="rgText" type="search" value="${esc(reg.text)}"></div></div>
    <div class="ch"><h2 id="rgTitle"></h2><span id="rgCount"></span></div><div class="scroll" id="rgTbl"></div>
-   <div class="bar2"><button type="button" class="ghost" data-act="rgcsv">${esc(T(['នាំចេញ Excel (CSV)','Export to Excel (CSV)']))}</button><button type="button" class="ghost" data-act="rgprint">${esc(T(['បោះពុម្ព / PDF','Print / PDF']))}</button><button type="button" class="pri" data-act="rgword">${esc(T(['ទាញយក Word','Download Word']))}</button></div></div>`;
+   <div class="bar2"><button type="button" class="ghost" data-act="rgexcel">${esc(T(['ទាញយក Excel','Download Excel']))}</button><button type="button" class="ghost" data-act="rgprint">${esc(T(['បោះពុម្ព / PDF','Print / PDF']))}</button><button type="button" class="pri" data-act="rgword">${esc(T(['ទាញយក Word','Download Word']))}</button></div></div>`;
   regTable();
 }
 const REG_HEAD=[['ល/រ','No.'],['លេខលិខិត','Letter number'],['កម្មវត្ថុ','Subject'],['កន្លែងទទួល','Recipient'],['ចំនួន','Copies'],['កាលបរិច្ឆេទ','Date']];
@@ -862,26 +862,21 @@ function listPrint(title,top,table,th=MUOL){
 }
 const MINISTRY=`<div style="${MUOL};text-align:center;width:max-content">ក្រសួងសុខាភិបាល<br>មន្ទីរពេទ្យ ហ្លួង ម៉ែ</div>`;
 const listHead=(widths,heads)=>`<colgroup>${widths.map(w=>`<col style="width:${w}%">`).join('')}</colgroup><thead><tr>${heads.map(h=>`<th>${h[0]}</th>`).join('')}</tr></thead>`;
-/** Word file of the shown letters, in the same form as the hospital's own list. */
-async function listWord(b,action,title,rows){
+/** Word (docx) or Excel (xlsx) file of the shown letters, in the same form as the hospital's own list. */
+async function listFile(b,form,ext,title,rows){
   if(!rows.length){toast(T(['គ្មានលិខិតដើម្បីទាញយកទេ','There are no letters to download']));return}
-  b.disabled=true;toast(T(['កំពុងរៀបចំឯកសារ Word…','Preparing the Word file…']));
+  b.disabled=true;toast(T(ext==='docx'?['កំពុងរៀបចំឯកសារ Word…','Preparing the Word file…']:['កំពុងរៀបចំឯកសារ Excel…','Preparing the Excel file…']));
   try{
-    const res=await fetch('api/'+action,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,rows})});
-    if(res.ok)await saveFile(title+'.docx',await res.blob(),res.headers.get('Content-Type'));
+    const res=await fetch(`api/${form}-${ext}`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,rows})});
+    if(res.ok)await saveFile(`${title}.${ext}`,await res.blob(),res.headers.get('Content-Type'));
     else{let j={};try{j=await res.json()}catch(_){}toast(j.error||('Error '+res.status))}
   }catch(e){toast(T(['មិនអាចភ្ជាប់ទៅម៉ាស៊ីនមេ','Cannot reach the server']))}
   b.disabled=false;
 }
-function listCsv(title,rows){
-  const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  saveFile(title+'.csv','\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv');
-}
 const regPrint=()=>listPrint(regTitle(),`<div style="${MUOL};text-align:center;width:40%;margin-left:60%">ព្រះរាជាណាចក្រកម្ពុជា<br>ជាតិ សាសនា ព្រះមហាក្សត្រ</div>${MINISTRY}
   <div style="${MUOL};text-align:center;font-size:16px;margin:10px 0;text-decoration:underline">${esc(regTitle())}</div>`,
   `${listHead([5,13,38,24,9,11],REG_HEAD)}<tbody>${regRows().map((x,i)=>`<tr><td>${khN(i+1)}</td><td class="n">${esc(regNo(x))}</td><td class="s">${esc(x.subject)}</td><td>${esc(x.recipient)}</td><td class="n">${khN(x.copies)}ច្បាប់</td><td class="n">${x.date?`${+x.date.slice(8)}/${+x.date.slice(5,7)}/${x.date.slice(2,4)}`:''}</td></tr>`).join('')}</tbody>`);
-const regWord=b=>listWord(b,'outgoing-docx',regTitle(),regRows().map(x=>({no:regNo(x),subject:x.subject,recipient:x.recipient,copies:x.copies,date:x.date})));
-const regCsv=()=>listCsv(regTitle(),[REG_HEAD.map(T),...regRows().map((x,i)=>[i+1,regNo(x),x.subject,x.recipient,x.copies,fmtD(x.date)])]);
+const regFile=(b,ext)=>listFile(b,'outgoing',ext,regTitle(),regRows().map(x=>({no:regNo(x),subject:x.subject,recipient:x.recipient,copies:x.copies,date:x.date})));
 
 /* ---------- register of incoming letters (តារាងលិខិតចូល) ---------- */
 /* period: 'h1' or 'h2' (half year), '1'-'12' (month) or '' (whole year) */
@@ -908,7 +903,7 @@ async function incomingView(){
    <div><label for="icYear">${esc(T(['ឆ្នាំ','Year']))}</label><select id="icYear">${years.map(v=>`<option value="${v}"${v===inc.year?' selected':''}>${esc(T([khN(v),v]))}</option>`).join('')}</select></div>
    <div><label for="icText">${esc(T(['ស្វែងរកលេខ កម្មវត្ថុ ឬមកពី','Search number, subject or sender']))}</label><input id="icText" type="search" value="${esc(inc.text)}"></div></div>
    <div class="ch"><h2 id="icTitle"></h2><span id="icCount"></span></div><div class="scroll" id="icTbl"></div>
-   <div class="bar2"><button type="button" class="ghost" data-act="iccsv">${esc(T(['នាំចេញ Excel (CSV)','Export to Excel (CSV)']))}</button><button type="button" class="ghost" data-act="icprint">${esc(T(['បោះពុម្ព / PDF','Print / PDF']))}</button><button type="button" class="pri" data-act="icword">${esc(T(['ទាញយក Word','Download Word']))}</button></div></div>`;
+   <div class="bar2"><button type="button" class="ghost" data-act="icexcel">${esc(T(['ទាញយក Excel','Download Excel']))}</button><button type="button" class="ghost" data-act="icprint">${esc(T(['បោះពុម្ព / PDF','Print / PDF']))}</button><button type="button" class="pri" data-act="icword">${esc(T(['ទាញយក Word','Download Word']))}</button></div></div>`;
   incTable();
 }
 function incTable(){
@@ -941,8 +936,7 @@ async function incSave(b){
 }
 const incPrint=()=>listPrint(incTitle(),`${MINISTRY}<div style="text-align:center;font-size:16px;margin:4px 0 8px 32%;text-decoration:underline">${esc(incTitle())}</div>`,
   `${listHead([5,18,49,28],INC_HEAD)}<tbody>${incRows().map((x,i)=>`<tr><td>${khN(i+1)}</td><td>${esc(x.no)}</td><td class="s">${esc(x.subject)}</td><td>${esc(x.sender)}</td></tr>`).join('')}</tbody>`,'font-weight:400;font-size:14px');
-const incWord=b=>listWord(b,'incoming-docx',incTitle(),incRows().map(x=>({no:x.no,subject:x.subject,sender:x.sender})));
-const incCsv=()=>listCsv(incTitle(),[[...INC_HEAD,INC_DATE].map(T),...incRows().map((x,i)=>[i+1,x.no,x.subject,x.sender,fmtD(x.date)])]);
+const incFile=(b,ext)=>listFile(b,'incoming',ext,incTitle(),incRows().map(x=>({no:x.no,subject:x.subject,sender:x.sender})));
 
 /* ---------- CV ---------- */
 function cvHTML(r){
@@ -1111,14 +1105,14 @@ document.addEventListener('click',async e=>{
     case 'icback':inc.form=null;render();break;
     case 'icsave':await incSave(b);break;
     case 'icprint':incPrint();break;
-    case 'icword':await incWord(b);break;
-    case 'iccsv':incCsv();break;
+    case 'icword':await incFile(b,'docx');break;
+    case 'icexcel':await incFile(b,'xlsx');break;
     case 'rgback':reg.form=null;render();break;
     case 'rgsave':await regSave(b);break;
     case 'rgused':await regUsed();break;
     case 'rgprint':regPrint();break;
-    case 'rgword':await regWord(b);break;
-    case 'rgcsv':regCsv();break;
+    case 'rgword':await regFile(b,'docx');break;
+    case 'rgexcel':await regFile(b,'xlsx');break;
     case 'ltback':office.form=null;render();break;
     case 'ltsave':await letterSave(b);break;
     case 'showmissing':if(location.hash.slice(1)==='missing')go('missing');else location.hash='missing';break;

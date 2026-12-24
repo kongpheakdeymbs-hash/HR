@@ -16,6 +16,7 @@ const { buildBioDocx } = require('./lib/bio-docx');
 const { buildChecklistDocx } = require('./lib/checklist-docx');
 const { buildLetterDocx, LETTER_KINDS, LETTER_FIELDS } = require('./lib/letter-docx');
 const { buildRegisterDocx } = require('./lib/register-docx');
+const { buildRegisterXlsx } = require('./lib/register-xlsx');
 const tg = require('./lib/telegram-backup');
 
 const env = process.env;
@@ -411,18 +412,19 @@ api.post('/outgoing_delete', need('admin'), h(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// Word file of a register, for the letters shown on the page (period, type and search are chosen there)
-const registerDocx = form => h(async (req, res) => {
+// Word or Excel file of a register, for the letters shown on the page (period, type and search are chosen there)
+const REGISTER_FILES = { docx: [buildRegisterDocx, 'wordprocessingml.document'], xlsx: [buildRegisterXlsx, 'spreadsheetml.sheet'] };
+const registerFile = (form, ext) => h(async (req, res) => {
   const b = req.body || {}, t = (v, n) => String(v ?? '').slice(0, n);
   if (!Array.isArray(b.rows) || b.rows.length > 20000) fail(400, 'No data');
   const title = t(b.title, 200) || (form === 'incoming' ? 'តារាងលិខិតចូល' : 'តារាងលិខិតចេញ');
-  const buf = await buildRegisterDocx({ form, title, rows: b.rows.map(r => ({ no: t(r?.no, 100), subject: t(r?.subject, 2000), recipient: t(r?.recipient, 255), sender: t(r?.sender, 255), copies: t(r?.copies, 5), date: t(r?.date, 10) })) });
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-  res.setHeader('Content-Disposition', `attachment; filename="register.docx"; filename*=UTF-8''${encodeURIComponent(title.replace(/[\\/:*?"<>|\r\n]+/g, '_') + '.docx')}`);
+  const [build, mime] = REGISTER_FILES[ext];
+  const buf = await build({ form, title, rows: b.rows.map(r => ({ no: t(r?.no, 100), subject: t(r?.subject, 2000), recipient: t(r?.recipient, 255), sender: t(r?.sender, 255), copies: t(r?.copies, 5), date: t(r?.date, 10) })) });
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.' + mime);
+  res.setHeader('Content-Disposition', `attachment; filename="register.${ext}"; filename*=UTF-8''${encodeURIComponent(title.replace(/[\\/:*?"<>|\r\n]+/g, '_') + '.' + ext)}`);
   res.send(buf);
 });
-api.post('/outgoing-docx', need(...LETTER_ROLES), registerDocx('outgoing'));
-api.post('/incoming-docx', need(...LETTER_ROLES), registerDocx('incoming'));
+for (const form of ['outgoing', 'incoming']) for (const ext of ['docx', 'xlsx']) api.post(`/${form}-${ext}`, need(...LETTER_ROLES), registerFile(form, ext));
 
 // Register of incoming letters. The number is the sender's own, so it may be empty or repeat.
 api.get('/incoming', need(...LETTER_ROLES), h(async (req, res) => {

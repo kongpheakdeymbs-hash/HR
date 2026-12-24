@@ -780,7 +780,7 @@ async function registerView(){
    <div><label for="rgType">${esc(T(['ប្រភេទលិខិត','Letter type']))}</label><select id="rgType">${typeOpts(reg.type,T(['ទាំងអស់','All']))}</select></div>
    <div><label for="rgText">${esc(T(['ស្វែងរកលេខ កម្មវត្ថុ ឬកន្លែងទទួល','Search number, subject or recipient']))}</label><input id="rgText" type="search" value="${esc(reg.text)}"></div></div>
    <div class="ch"><h2 id="rgTitle"></h2><span id="rgCount"></span></div><div class="scroll" id="rgTbl"></div>
-   <div class="bar2"><button type="button" class="ghost" data-act="rgcsv">${esc(T(['នាំចេញ Excel (CSV)','Export to Excel (CSV)']))}</button><button type="button" data-act="rgprint">${esc(T(['បោះពុម្ព / PDF','Print / PDF']))}</button></div></div>`;
+   <div class="bar2"><button type="button" class="ghost" data-act="rgcsv">${esc(T(['នាំចេញ Excel (CSV)','Export to Excel (CSV)']))}</button><button type="button" class="ghost" data-act="rgprint">${esc(T(['បោះពុម្ព / PDF','Print / PDF']))}</button><button type="button" class="pri" data-act="rgword">${esc(T(['ទាញយក Word','Download Word']))}</button></div></div>`;
   regTable();
 }
 const REG_HEAD=[['ល/រ','No.'],['លេខលិខិត','Letter number'],['កម្មវត្ថុ','Subject'],['កន្លែងទទួល','Recipient'],['ចំនួន','Copies'],['កាលបរិច្ឆេទ','Date']];
@@ -857,10 +857,21 @@ function regPrint(){
   const html=`<style>@page{size:A4 landscape;margin:12mm}body{max-width:none!important;padding:0!important;font:13px/1.7 'Khmer OS Siemreap',Siemreap,sans-serif;color:#000}table{width:100%;border-collapse:collapse}thead{display:table-header-group}tr{break-inside:avoid}th,td{border:1px solid #000;padding:4px 6px;text-align:center}th{${head};background:#8eaadb;-webkit-print-color-adjust:exact;print-color-adjust:exact}td.s{text-align:left;white-space:pre-line}td.n{white-space:nowrap}</style><link href="https://fonts.googleapis.com/css2?family=Moul&family=Siemreap&display=swap" rel="stylesheet">
   <div style="${head};text-align:center;width:40%;margin-left:60%">ព្រះរាជាណាចក្រកម្ពុជា<br>ជាតិ សាសនា ព្រះមហាក្សត្រ</div><div style="${head};text-align:center;width:max-content">ក្រសួងសុខាភិបាល<br>មន្ទីរពេទ្យ ហ្លួង ម៉ែ</div>
   <div style="${head};text-align:center;font-size:16px;margin:10px 0;text-decoration:underline">${esc(regTitle())}</div>
-  <table><colgroup><col style="width:5%"><col style="width:13%"><col style="width:38%"><col style="width:24%"><col style="width:9%"><col style="width:11%"></colgroup><thead><tr>${REG_HEAD.map(h=>`<th>${h[0]}</th>`).join('')}</tr></thead><tbody>${rs.map((x,i)=>`<tr><td>${khN(i+1)}</td><td class="n">${esc(regNo(x))}</td><td class="s">${esc(x.subject)}</td><td>${esc(x.recipient)}</td><td class="n">${khN(x.copies)}ច្បាប់</td><td class="n">${khN(fmtD(x.date))}</td></tr>`).join('')}</tbody></table>`;
+  <table><colgroup><col style="width:5%"><col style="width:13%"><col style="width:38%"><col style="width:24%"><col style="width:9%"><col style="width:11%"></colgroup><thead><tr>${REG_HEAD.map(h=>`<th>${h[0]}</th>`).join('')}</tr></thead><tbody>${rs.map((x,i)=>`<tr><td>${khN(i+1)}</td><td class="n">${esc(regNo(x))}</td><td class="s">${esc(x.subject)}</td><td>${esc(x.recipient)}</td><td class="n">${khN(x.copies)}ច្បាប់</td><td class="n">${x.date?`${+x.date.slice(8)}/${+x.date.slice(5,7)}/${x.date.slice(2,4)}`:''}</td></tr>`).join('')}</tbody></table>`;
   const page=docWrap(regTitle(),html),w=window.open('','_blank');
   if(!w){saveFile(regTitle()+'.html',page,'text/html');return}
   w.document.write(page.replace('</body>','<script>document.fonts.ready.then(()=>setTimeout(()=>print(),300))<\/script></body>'));w.document.close();
+}
+/** Word file of the shown letters, in the same form as the hospital's own list. */
+async function regWord(b){
+  const rs=regRows();if(!rs.length){toast(T(['គ្មានលិខិតដើម្បីទាញយកទេ','There are no letters to download']));return}
+  b.disabled=true;toast(T(['កំពុងរៀបចំឯកសារ Word…','Preparing the Word file…']));
+  try{
+    const res=await fetch('api/outgoing-docx',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:regTitle(),rows:rs.map(x=>({no:regNo(x),subject:x.subject,recipient:x.recipient,copies:x.copies,date:x.date}))})});
+    if(res.ok)await saveFile(regTitle()+'.docx',await res.blob(),res.headers.get('Content-Type'));
+    else{let j={};try{j=await res.json()}catch(_){}toast(j.error||('Error '+res.status))}
+  }catch(e){toast(T(['មិនអាចភ្ជាប់ទៅម៉ាស៊ីនមេ','Cannot reach the server']))}
+  b.disabled=false;
 }
 function regCsv(){
   const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
@@ -1028,6 +1039,7 @@ document.addEventListener('click',async e=>{
     case 'rgsave':await regSave(b);break;
     case 'rgused':await regUsed();break;
     case 'rgprint':regPrint();break;
+    case 'rgword':await regWord(b);break;
     case 'rgcsv':regCsv();break;
     case 'ltback':office.form=null;render();break;
     case 'ltsave':await letterSave(b);break;

@@ -15,6 +15,7 @@ const { dbConfig, resolveDbConfig, ensureSchema } = require('./lib/db');
 const { buildBioDocx } = require('./lib/bio-docx');
 const { buildChecklistDocx } = require('./lib/checklist-docx');
 const { buildLetterDocx, LETTER_KINDS, LETTER_FIELDS } = require('./lib/letter-docx');
+const { buildRegisterDocx } = require('./lib/register-docx');
 const tg = require('./lib/telegram-backup');
 
 const env = process.env;
@@ -408,6 +409,17 @@ api.post('/outgoing_delete', need('admin'), h(async (req, res) => {
   await pool.query('DELETE FROM outgoing_letters WHERE id=?', [r.id]);
   await audit(pool, req, null, 'outgoing delete', `${outNo(r.type, r.year, r.seq)} ${r.subject}`);
   res.json({ ok: true });
+}));
+
+// Word file of the register, for the letters shown on the page (month, type and search are chosen there)
+api.post('/outgoing-docx', need(...LETTER_ROLES), h(async (req, res) => {
+  const b = req.body || {}, t = (v, n) => String(v ?? '').slice(0, n);
+  if (!Array.isArray(b.rows) || b.rows.length > 20000) fail(400, 'No data');
+  const title = t(b.title, 200) || 'តារាងលិខិតចេញ';
+  const buf = await buildRegisterDocx({ title, rows: b.rows.map(r => ({ no: t(r?.no, 60), subject: t(r?.subject, 2000), recipient: t(r?.recipient, 255), copies: t(r?.copies, 5), date: t(r?.date, 10) })) });
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  res.setHeader('Content-Disposition', `attachment; filename="register.docx"; filename*=UTF-8''${encodeURIComponent(title.replace(/[\\/:*?"<>|\r\n]+/g, '_') + '.docx')}`);
+  res.send(buf);
 }));
 
 // Marks numbers from the old paper or Excel list as used, so they are not offered again; free=true undoes it.

@@ -302,6 +302,9 @@ api.post('/checklist-docx', need(...HR_VIEW), h(async (req, res) => {
 // They can hold a salary, so only admin, HR and the Administration Office may see them.
 const letterRow = r => ({ id: r.id, kind: r.kind, year: r.year, seq: r.seq, staffId: r.staff_id, staffNo: r.staff_no || '', staffName: r.staff_name,
   signDate: r.sign_date || '', withPhoto: !!r.with_photo, data: JSON.parse(r.data), by: r.by_name || '', createdAt: ms(r.created_at) });
+// Register of outgoing letters: the letter types, and the two whose numbers are also given out on the Administration Office page
+const OUT_TYPES = ['ដអ','បគក','បថគ','បបក','របក','លផព','លថគ','លធដ','លបជ','លស','លអជ','វប','វវ','សសរ','សជណ','ឧទន'];
+const OUT_KIND = { 'វប': 'certificate', 'លបជ': 'confirmation' }, OUT_MAX = 1000;
 const LETTER_SQL = "SELECT l.*, COALESCE(NULLIF(u.full_name,''), u.username) AS by_name FROM letters l LEFT JOIN users u ON u.id=l.created_by";
 // The only staff details an Administration Office account gets: what is printed on the letters.
 const LETTER_STAFF = ['staffNo','lastKh','firstKh','lastEn','firstEn','gender','dob','nationality','civilId','position','profession','specialty','techLevel','startDate',
@@ -318,7 +321,8 @@ api.get('/letter_staff', need(...LETTER_ROLES), h(async (req, res) => {
 
 api.get('/letters', need(...LETTER_ROLES), h(async (req, res) => {
   const [rows] = await pool.query(LETTER_SQL + ' ORDER BY l.id DESC');
-  res.json({ letters: rows.map(letterRow) });
+  const [out] = await pool.query('SELECT type, year, seq FROM outgoing_letters WHERE type IN (?)', [Object.keys(OUT_KIND)]);
+  res.json({ letters: rows.map(letterRow), taken: out.map(x => ({ kind: OUT_KIND[x.type], year: x.year, seq: x.seq })) });
 }));
 
 api.post('/letter_save', need(...LETTER_ROLES), h(async (req, res) => {
@@ -332,6 +336,11 @@ api.post('/letter_save', need(...LETTER_ROLES), h(async (req, res) => {
   let old = null;
   if (id) { [[old]] = await pool.query('SELECT * FROM letters WHERE id=?', [id]); if (!old) fail(404, 'Not found'); }
   if (!st && !(old && old.staff_id === b.staffId)) fail(400, 'Choose a staff member');
+  const outType = Object.keys(OUT_KIND).find(t => OUT_KIND[t] === b.kind);
+  if (outType && seq !== null && !(old && old.kind === b.kind && old.year === year && old.seq === seq)) {
+    const [[used]] = await pool.query('SELECT id FROM outgoing_letters WHERE type=? AND year=? AND seq=?', [outType, year, seq]);
+    if (used) fail(409, `Number ${seq} is already used in the outgoing letter register for ${year}`);
+  }
   const src = b.data && typeof b.data === 'object' ? b.data : {};
   const data = Object.fromEntries(LETTER_FIELDS.map(k => [k, typeof src[k] === 'string' ? src[k].trim().slice(0, 400) : '']));
   const row = { kind: b.kind, year, seq, staff_id: st ? st.id : old.staff_id, staff_no: st ? st.staff_no : old.staff_no,
@@ -352,6 +361,65 @@ api.post('/letter_delete', need('admin'), h(async (req, res) => {
   await pool.query('DELETE FROM letters WHERE id=?', [r.id]);
   await audit(pool, req, r.staff_id, 'letter delete', `${r.kind} ${r.seq ?? '-'}/${r.year} ${r.staff_name}`);
   res.json({ ok: true });
+}));
+
+// Register of outgoing letters. Numbers 1-1000 per type and year; a number that is used anywhere is refused.
+const outRow = r => ({ id: r.id, type: r.type, year: r.year, seq: r.seq, date: r.letter_date || '', subject: r.subject || '', recipient: r.recipient || '', copies: r.copies, by: r.by_name || '' });
+const outNo = (type, year, seq) => `${type} ${String(seq).padStart(3, '0')}/${year}`;
+const outYear = y => { y = +y; if (!Number.isInteger(y) || y < 2000 || y > 2100) fail(400, 'Enter the year as 4 digits'); return y; };
+const outType = t => OUT_TYPES.includes(t) ? t : fail(400, 'Choose the letter type');
+const outSeq = n => { n = +n; if (!Number.isInteger(n) || n < 1 || n > OUT_MAX) fail(400, `The letter number must be from 1 to ${OUT_MAX}`); return n; };
+api.get('/outgoing', need(...LETTER_ROLES), h(async (req, res) => {
+  const year = outYear(req.query.year);
+  const [rows] = await pool.query("SELECT o.*, COALESCE(NULLIF(u.full_name,''), u.username) AS by_name FROM outgoing_letters o LEFT JOIN users u ON u.id=o.created_by WHERE o.year=? ORDER BY o.letter_date, o.type, o.seq", [year]);
+  const [issued] = await pool.query(LETTER_SQL + ' WHERE l.year=? AND l.kind IN (?) AND l.seq IS NOT NULL', [year, Object.values(OUT_KIND)]);
+  const [to] = await pool.query("SELECT recipient FROM outgoing_letters WHERE recipient<>'' GROUP BY recipient ORDER BY MAX(id) DESC LIMIT 200");
+  res.json({ year, letters: rows.filter(r => !r.reserved).map(outRow), reserved: rows.filter(r => r.reserved).map(r => ({ type: r.type, seq: r.seq })),
+    issued: issued.map(r => ({ type: Object.keys(OUT_KIND).find(t => OUT_KIND[t] === r.kind), kind: r.kind, year, seq: r.seq, date: r.sign_date || '', made: String(r.created_at).slice(0, 10), name: r.staff_name, by: r.by_name || '' })),
+    recipients: to.map(x => x.recipient) });
+}));
+
+api.post('/outgoing_save', need(...LETTER_ROLES), h(async (req, res) => {
+  const b = req.body || {}, id = +b.id || 0, type = outType(b.type), seq = outSeq(b.seq);
+  const date = val(b.date, 'date'); if (!date) fail(400, 'Enter the date');
+  const year = outYear(date.slice(0, 4)), subject = String(b.subject || '').trim().slice(0, 2000), copies = +b.copies;
+  if (!subject) fail(400, 'Enter the subject');
+  if (!Number.isInteger(copies) || copies < 1 || copies > 999) fail(400, 'Copies must be from 1 to 999');
+  let old = null;
+  if (id) { [[old]] = await pool.query('SELECT * FROM outgoing_letters WHERE id=? AND reserved=0', [id]); if (!old) fail(404, 'Not found'); }
+  const used = () => fail(409, `Number ${outNo(type, year, seq)} is already used. Choose another number.`);
+  if (OUT_KIND[type] && !(old && old.type === type && old.year === year && old.seq === seq)) {
+    const [[l]] = await pool.query('SELECT id FROM letters WHERE kind=? AND year=? AND seq=?', [OUT_KIND[type], year, seq]);
+    if (l) used();
+  }
+  const row = { type, year, seq, letter_date: date, subject, recipient: String(b.recipient || '').trim().slice(0, 255), copies };
+  let out = id;
+  try {
+    if (id) await pool.query('UPDATE outgoing_letters SET ? WHERE id=?', [row, id]);
+    else [{ insertId: out }] = await pool.query('INSERT INTO outgoing_letters SET ?', [{ ...row, created_by: req.session.user.id }]);
+  } catch (e) { if (e.code === 'ER_DUP_ENTRY') used(); throw e; }
+  await audit(pool, req, null, id ? 'outgoing edit' : 'outgoing', outNo(type, year, seq));
+  res.json({ id: out });
+}));
+
+api.post('/outgoing_delete', need('admin'), h(async (req, res) => {
+  const [[r]] = await pool.query('SELECT * FROM outgoing_letters WHERE id=? AND reserved=0', [+req.body.id || 0]);
+  if (!r) fail(404, 'Not found');
+  await pool.query('DELETE FROM outgoing_letters WHERE id=?', [r.id]);
+  await audit(pool, req, null, 'outgoing delete', `${outNo(r.type, r.year, r.seq)} ${r.subject}`);
+  res.json({ ok: true });
+}));
+
+// Marks numbers from the old paper or Excel list as used, so they are not offered again; free=true undoes it.
+api.post('/outgoing_reserve', need(...LETTER_ROLES), h(async (req, res) => {
+  const b = req.body || {}, type = outType(b.type), year = outYear(b.year), from = outSeq(b.from), to = outSeq(b.to);
+  if (to < from) fail(400, 'The last number must not be smaller than the first');
+  let r;
+  if (b.free) [r] = await pool.query('DELETE FROM outgoing_letters WHERE reserved=1 AND type=? AND year=? AND seq BETWEEN ? AND ?', [type, year, from, to]);
+  else [r] = await pool.query('INSERT IGNORE INTO outgoing_letters (type, year, seq, reserved, created_by) VALUES ?',
+    [Array.from({ length: to - from + 1 }, (_, i) => [type, year, from + i, 1, req.session.user.id])]);
+  await audit(pool, req, null, b.free ? 'outgoing free' : 'outgoing used', `${type} ${from}-${to}/${year}`);
+  res.json({ count: r.affectedRows });
 }));
 
 // ?id= gives an issued letter; ?kind=&year=&era= gives the blank form

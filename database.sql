@@ -146,3 +146,17 @@ CREATE TABLE IF NOT EXISTS letters (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY letter_no (kind, year, seq), INDEX (staff_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Register of outgoing letters (តារាងលិខិតចេញ). Each letter type has its own numbers, starting again at 1 every year.
+-- reserved=1 only marks a number as already used in the old paper or Excel list; it is not a letter on the register.
+CREATE TABLE IF NOT EXISTS outgoing_letters (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  type VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  year SMALLINT NOT NULL, seq SMALLINT NOT NULL,
+  reserved TINYINT(1) NOT NULL DEFAULT 0,
+  letter_date DATE NULL, subject TEXT NULL, recipient VARCHAR(255) NULL, copies SMALLINT NOT NULL DEFAULT 1,
+  created_by INT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY outgoing_no (type, year, seq), INDEX (letter_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

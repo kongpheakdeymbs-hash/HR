@@ -286,13 +286,14 @@ const fields=(fs,o)=>`<div class="fields">${fs.map(f=>input(f,o[f.k])).join('')}
 function collect(root,fs){const o={},miss=[];fs.forEach(f=>{const e=root.querySelector(`[data-k="${f.k}"]`);if(!e)return;o[f.k]=e.value.trim();if(f.req&&!o[f.k])miss.push(T(f.l))});return {o,miss}}
 
 /* ---------- nav ---------- */
-const ICONS={letter:'<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5"/>',home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',add:'<circle cx="10" cy="8" r="4"/><path d="M3 20c0-4 3-6 7-6s7 2 7 6M19 7v6M16 10h6"/>',check:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',file:'<path d="M6 3h8l4 4v14H6zM12 10v5M12 18v.01"/>',down:'<path d="M12 3v12M7 11l5 5 5-5M4 21h16"/>',users:'<circle cx="9" cy="8" r="4"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M18 14c3 1 4 3 4 6"/>',log:'<path d="M9 6h12M9 12h12M9 18h12M4 6v.01M4 12v.01M4 18v.01"/>'};
+const ICONS={inbox:'<path d="M4 13l3-9h10l3 9v7H4zM4 13h5l1 3h4l1-3h5"/>',letter:'<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5"/>',home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',add:'<circle cx="10" cy="8" r="4"/><path d="M3 20c0-4 3-6 7-6s7 2 7 6M19 7v6M16 10h6"/>',check:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',file:'<path d="M6 3h8l4 4v14H6zM12 10v5M12 18v.01"/>',down:'<path d="M12 3v12M7 11l5 5 5-5M4 21h16"/>',users:'<circle cx="9" cy="8" r="4"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M18 14c3 1 4 3 4 6"/>',log:'<path d="M9 6h12M9 12h12M9 18h12M4 6v.01M4 12v.01M4 18v.01"/>'};
 const icon=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
 function nav(){
   const pend=[...staff.values()].filter(r=>r.approval==='pending').length;
   const letters=['office',['ការិយាល័យរដ្ឋបាល','Administration Office'],'letter'];
   const register=['register',['តារាងលិខិតចេញ','Outgoing letters'],'log'];
-  const items=officeOnly()?[letters,register]:[['dash',['ផ្ទាំងដើម','Dashboard'],'home'],['staff',['ស្វែងរកបុគ្គលិក','Staff search'],'search'],can('admin','hr')&&['new',['បញ្ចូលបុគ្គលិកថ្មី','Add new staff'],'add'],['approvals',['ការអនុម័ត','Approvals'],'check',pend],['missing',['ខ្វះឯកសារ (១-៩)','Missing documents'],'file',[...staff.values()].filter(r=>isActive(r)&&docMissing(r).length).length],can('admin','hr')&&letters,can('admin','hr')&&register,can('admin','hr')&&['backup',['បម្រុងទុក និងនាំចេញ','Backup & export'],'down'],can('admin')&&['users',['អ្នកប្រើប្រាស់','Users'],'users'],can('admin')&&['audit',['កំណត់ហេតុសកម្មភាព','Activity log'],'log']].filter(Boolean);
+  const incoming=['incoming',['តារាងលិខិតចូល','Incoming letters'],'inbox'];
+  const items=officeOnly()?[letters,register,incoming]:[['dash',['ផ្ទាំងដើម','Dashboard'],'home'],['staff',['ស្វែងរកបុគ្គលិក','Staff search'],'search'],can('admin','hr')&&['new',['បញ្ចូលបុគ្គលិកថ្មី','Add new staff'],'add'],['approvals',['ការអនុម័ត','Approvals'],'check',pend],['missing',['ខ្វះឯកសារ (១-៩)','Missing documents'],'file',[...staff.values()].filter(r=>isActive(r)&&docMissing(r).length).length],can('admin','hr')&&letters,can('admin','hr')&&register,can('admin','hr')&&incoming,can('admin','hr')&&['backup',['បម្រុងទុក និងនាំចេញ','Backup & export'],'down'],can('admin')&&['users',['អ្នកប្រើប្រាស់','Users'],'users'],can('admin')&&['audit',['កំណត់ហេតុសកម្មភាព','Activity log'],'log']].filter(Boolean);
   $('#nav').innerHTML=items.map(([k,l,i,c])=>`<a href="#${k}" class="${((view===k&&!(k==='staff'&&q.docs==='missing'))||(k==='staff'&&view==='profile'&&!cur?.isNew&&q.docs!=='missing')||(k==='missing'&&(view==='staff'||view==='profile')&&q.docs==='missing')||(k==='new'&&view==='profile'&&cur?.isNew))?'on':''}">${icon(i)}${esc(T(l))}${c?`<span class="cnt">${c}</span>`:''}</a>`).join('');
   $$('.lang button[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
   themeUI();
@@ -307,7 +308,7 @@ function themeUI(){
   $$('[data-tl]').forEach(x=>x.textContent=T(x.dataset.tl==='light'?['ភ្លឺ','Light']:['ងងឹត','Dark']));
 }
 /* ---------- views ---------- */
-function render(){if(!user)return loginView();if(officeOnly()&&view!=='register')view='office';$('#main').classList.remove('login-main');$('#side').style.display='';$('.app').style.display='';nav();({dash,staff:list,approvals,backup,profile,users:usersView,audit:auditView,office:officeView,register:registerView}[view]||dash)();}
+function render(){if(!user)return loginView();if(officeOnly()&&!['register','incoming'].includes(view))view='office';$('#main').classList.remove('login-main');$('#side').style.display='';$('.app').style.display='';nav();({dash,staff:list,approvals,backup,profile,users:usersView,audit:auditView,office:officeView,register:registerView,incoming:incomingView}[view]||dash)();}
 function loginView(){
   $('#side').style.display='none';$('.app').style.display='block';$('#main').classList.add('login-main');
   $('#main').innerHTML=`<div><div style="display:flex;gap:12px;align-items:center;margin-bottom:20px"><img src="logo.png?v=2" width="72" height="120" alt="" class="logo"><div><h1 style="font-size:26px">មន្ទីរពេទ្យ LUANG MÈ</h1><p class="sub" style="margin:0">${esc(T(['ប្រព័ន្ធគ្រប់គ្រងព័ត៌មានបុគ្គលិក','Staff information system']))}</p></div></div>
@@ -851,32 +852,97 @@ async function regUsed(){
   try{const j=await api('outgoing_reserve',{type:$('#ruType').value,year:$('#ruYear').value,from:$('#ruFrom').value,to:$('#ruTo').value,free:v==='free'});
     toast(v==='free'?T([`បានដកការសម្គាល់ ${khN(j.count)} លេខ`,`${j.count} numbers can be used again`]):T([`បានសម្គាល់ ${khN(j.count)} លេខ`,`${j.count} numbers marked as used`]));reg.data=null;render()}catch(e){}
 }
-/** Prints the shown letters in the layout of the hospital's own list. Always in Khmer, like the paper. */
-function regPrint(){
-  const rs=regRows(),head="font-family:'Khmer OS Muol Light',Moul,serif;font-weight:400";
-  const html=`<style>@page{size:A4 landscape;margin:12mm}body{max-width:none!important;padding:0!important;font:13px/1.7 'Khmer OS Siemreap',Siemreap,sans-serif;color:#000}table{width:100%;border-collapse:collapse}thead{display:table-header-group}tr{break-inside:avoid}th,td{border:1px solid #000;padding:4px 6px;text-align:center}th{${head};background:#8eaadb;-webkit-print-color-adjust:exact;print-color-adjust:exact}td.s{text-align:left;white-space:pre-line}td.n{white-space:nowrap}</style><link href="https://fonts.googleapis.com/css2?family=Moul&family=Siemreap&display=swap" rel="stylesheet">
-  <div style="${head};text-align:center;width:40%;margin-left:60%">ព្រះរាជាណាចក្រកម្ពុជា<br>ជាតិ សាសនា ព្រះមហាក្សត្រ</div><div style="${head};text-align:center;width:max-content">ក្រសួងសុខាភិបាល<br>មន្ទីរពេទ្យ ហ្លួង ម៉ែ</div>
-  <div style="${head};text-align:center;font-size:16px;margin:10px 0;text-decoration:underline">${esc(regTitle())}</div>
-  <table><colgroup><col style="width:5%"><col style="width:13%"><col style="width:38%"><col style="width:24%"><col style="width:9%"><col style="width:11%"></colgroup><thead><tr>${REG_HEAD.map(h=>`<th>${h[0]}</th>`).join('')}</tr></thead><tbody>${rs.map((x,i)=>`<tr><td>${khN(i+1)}</td><td class="n">${esc(regNo(x))}</td><td class="s">${esc(x.subject)}</td><td>${esc(x.recipient)}</td><td class="n">${khN(x.copies)}ច្បាប់</td><td class="n">${x.date?`${+x.date.slice(8)}/${+x.date.slice(5,7)}/${x.date.slice(2,4)}`:''}</td></tr>`).join('')}</tbody></table>`;
-  const page=docWrap(regTitle(),html),w=window.open('','_blank');
-  if(!w){saveFile(regTitle()+'.html',page,'text/html');return}
+/** Opens a register as a page to print, in the layout of the hospital's own list. Always in Khmer, like the paper. top and table are HTML. */
+const MUOL="font-family:'Khmer OS Muol Light',Moul,serif;font-weight:400";
+function listPrint(title,top,table,th=MUOL){
+  const html=`<style>@page{size:A4 landscape;margin:12mm}body{max-width:none!important;padding:0!important;font:13px/1.7 'Khmer OS Siemreap',Siemreap,sans-serif;color:#000}table{width:100%;border-collapse:collapse}thead{display:table-header-group}tr{break-inside:avoid}th,td{border:1px solid #000;padding:4px 6px;text-align:center}th{${th};background:#95b3de;-webkit-print-color-adjust:exact;print-color-adjust:exact}td.s{text-align:left;white-space:pre-line}td.n{white-space:nowrap}</style><link href="https://fonts.googleapis.com/css2?family=Moul&family=Siemreap&display=swap" rel="stylesheet">${top}<table>${table}</table>`;
+  const page=docWrap(title,html),w=window.open('','_blank');
+  if(!w){saveFile(title+'.html',page,'text/html');return}
   w.document.write(page.replace('</body>','<script>document.fonts.ready.then(()=>setTimeout(()=>print(),300))<\/script></body>'));w.document.close();
 }
+const MINISTRY=`<div style="${MUOL};text-align:center;width:max-content">ក្រសួងសុខាភិបាល<br>មន្ទីរពេទ្យ ហ្លួង ម៉ែ</div>`;
+const listHead=(widths,heads)=>`<colgroup>${widths.map(w=>`<col style="width:${w}%">`).join('')}</colgroup><thead><tr>${heads.map(h=>`<th>${h[0]}</th>`).join('')}</tr></thead>`;
 /** Word file of the shown letters, in the same form as the hospital's own list. */
-async function regWord(b){
-  const rs=regRows();if(!rs.length){toast(T(['គ្មានលិខិតដើម្បីទាញយកទេ','There are no letters to download']));return}
+async function listWord(b,action,title,rows){
+  if(!rows.length){toast(T(['គ្មានលិខិតដើម្បីទាញយកទេ','There are no letters to download']));return}
   b.disabled=true;toast(T(['កំពុងរៀបចំឯកសារ Word…','Preparing the Word file…']));
   try{
-    const res=await fetch('api/outgoing-docx',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:regTitle(),rows:rs.map(x=>({no:regNo(x),subject:x.subject,recipient:x.recipient,copies:x.copies,date:x.date}))})});
-    if(res.ok)await saveFile(regTitle()+'.docx',await res.blob(),res.headers.get('Content-Type'));
+    const res=await fetch('api/'+action,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,rows})});
+    if(res.ok)await saveFile(title+'.docx',await res.blob(),res.headers.get('Content-Type'));
     else{let j={};try{j=await res.json()}catch(_){}toast(j.error||('Error '+res.status))}
   }catch(e){toast(T(['មិនអាចភ្ជាប់ទៅម៉ាស៊ីនមេ','Cannot reach the server']))}
   b.disabled=false;
 }
-function regCsv(){
+function listCsv(title,rows){
   const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  saveFile(regTitle()+'.csv','\ufeff'+[REG_HEAD.map(T),...regRows().map((x,i)=>[i+1,regNo(x),x.subject,x.recipient,x.copies,fmtD(x.date)])].map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv');
+  saveFile(title+'.csv','\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv');
 }
+const regPrint=()=>listPrint(regTitle(),`<div style="${MUOL};text-align:center;width:40%;margin-left:60%">ព្រះរាជាណាចក្រកម្ពុជា<br>ជាតិ សាសនា ព្រះមហាក្សត្រ</div>${MINISTRY}
+  <div style="${MUOL};text-align:center;font-size:16px;margin:10px 0;text-decoration:underline">${esc(regTitle())}</div>`,
+  `${listHead([5,13,38,24,9,11],REG_HEAD)}<tbody>${regRows().map((x,i)=>`<tr><td>${khN(i+1)}</td><td class="n">${esc(regNo(x))}</td><td class="s">${esc(x.subject)}</td><td>${esc(x.recipient)}</td><td class="n">${khN(x.copies)}ច្បាប់</td><td class="n">${x.date?`${+x.date.slice(8)}/${+x.date.slice(5,7)}/${x.date.slice(2,4)}`:''}</td></tr>`).join('')}</tbody>`);
+const regWord=b=>listWord(b,'outgoing-docx',regTitle(),regRows().map(x=>({no:regNo(x),subject:x.subject,recipient:x.recipient,copies:x.copies,date:x.date})));
+const regCsv=()=>listCsv(regTitle(),[REG_HEAD.map(T),...regRows().map((x,i)=>[i+1,regNo(x),x.subject,x.recipient,x.copies,fmtD(x.date)])]);
+
+/* ---------- register of incoming letters (តារាងលិខិតចូល) ---------- */
+/* period: 'h1' or 'h2' (half year), '1'-'12' (month) or '' (whole year) */
+const inc={year:0,period:'',text:'',data:null,form:null};
+const incIn=(date,p)=>{const m=+date.slice(5,7);return !p||(p==='h1'?m<=6:p==='h2'?m>6:m===+p)};
+const incTitle=()=>`តារាងលិខិតចូល${inc.period==='h1'?'៦ខែ ':inc.period==='h2'?'៦ខែចុង':inc.period?`ប្រចាំខែ${KHM[inc.period-1]} `:'ប្រចាំ'}ឆ្នាំ${khN(inc.year)}`;
+const INC_HEAD=[['ល/រ','No.'],['លេខលិខិត','Letter number'],['កម្មវត្ថុ','Subject'],['មកពី','From']];
+const INC_DATE=['ថ្ងៃទទួល','Date received'];
+function incRows(){
+  const s=inc.text.trim().toLowerCase();
+  return inc.data.letters.filter(x=>incIn(x.date,inc.period)&&(!s||[x.no,x.subject,x.sender].some(v=>v.toLowerCase().includes(s)||v.includes(khN(s)))));
+}
+async function incomingView(){
+  if(!can(...LETTER_USERS)){view='dash';return render()}
+  const [y,m]=nowDay().split('-').map(Number);
+  if(!inc.year){inc.year=y;inc.period=m<=6?'h1':'h2'}
+  if(!inc.data){$('#main').innerHTML='<p class="empty">…</p>';try{inc.data=await api('incoming',undefined,{qs:'year='+inc.year})}catch(e){return}if(view!=='incoming')return}
+  if(inc.form)return incForm();
+  const years=[...new Set([inc.year,...Array.from({length:6},(_,i)=>y+1-i)])].sort((a,b)=>b-a);
+  const periods=[['h1',['៦ខែដើមឆ្នាំ','First 6 months']],['h2',['៦ខែចុងឆ្នាំ','Last 6 months']],['',['ពេញមួយឆ្នាំ','Whole year']],...KHM.map((k,i)=>[String(i+1),[k,new Date(2000,i,1).toLocaleDateString('en',{month:'long'})]])];
+  $('#main').innerHTML=`<div class="top"><div><h1>${esc(T(['តារាងលិខិតចូល','Incoming letter register']))}</h1><p class="sub">${esc(T(['កត់ត្រាលិខិតដែលមន្ទីរពេទ្យទទួលបាន','Every letter the hospital receives']))}</p></div><div class="dt"><button class="menu-btn ghost" data-act="menu">☰</button><button type="button" class="pri" data-act="icnew">+ ${esc(T(['បញ្ចូលលិខិត','Add letter']))}</button></div></div>
+  <div class="card"><div class="filters">
+   <div><label for="icPeriod">${esc(T(['រយៈពេល','Period']))}</label><select id="icPeriod">${periods.map(([k,l])=>`<option value="${k}"${k===inc.period?' selected':''}>${esc(T(l))}</option>`).join('')}</select></div>
+   <div><label for="icYear">${esc(T(['ឆ្នាំ','Year']))}</label><select id="icYear">${years.map(v=>`<option value="${v}"${v===inc.year?' selected':''}>${esc(T([khN(v),v]))}</option>`).join('')}</select></div>
+   <div><label for="icText">${esc(T(['ស្វែងរកលេខ កម្មវត្ថុ ឬមកពី','Search number, subject or sender']))}</label><input id="icText" type="search" value="${esc(inc.text)}"></div></div>
+   <div class="ch"><h2 id="icTitle"></h2><span id="icCount"></span></div><div class="scroll" id="icTbl"></div>
+   <div class="bar2"><button type="button" class="ghost" data-act="iccsv">${esc(T(['នាំចេញ Excel (CSV)','Export to Excel (CSV)']))}</button><button type="button" class="ghost" data-act="icprint">${esc(T(['បោះពុម្ព / PDF','Print / PDF']))}</button><button type="button" class="pri" data-act="icword">${esc(T(['ទាញយក Word','Download Word']))}</button></div></div>`;
+  incTable();
+}
+function incTable(){
+  const rs=incRows();
+  $('#icTitle').textContent=incTitle();$('#icCount').textContent=T([`សរុប ${khN(rs.length)} លិខិត`,`${rs.length} letter${rs.length===1?'':'s'}`]);
+  $('#icTbl').innerHTML=rs.length?`<table class="stack"><thead><tr>${[...INC_HEAD,INC_DATE,['','']].map(h=>`<th style="white-space:nowrap">${esc(T(h))}</th>`).join('')}</tr></thead><tbody>${rs.map((x,i)=>`<tr><td>${esc(T([khN(i+1),i+1]))}</td><td><b>${esc(x.no)}</b></td><td style="white-space:pre-line">${esc(x.subject)}</td><td>${esc(x.sender)}</td><td style="white-space:nowrap">${esc(fmtD(x.date))}</td><td style="white-space:nowrap"><button type="button" class="sm ghost" data-icedit="${x.id}">${esc(T(['កែ','Edit']))}</button>${can('admin')?` <button type="button" class="sm ghost" data-icdel="${x.id}">${esc(T(['លុប','Delete']))}</button>`:''}</td></tr>`).join('')}</tbody></table>`:`<p class="empty">${esc(T(['គ្មានលិខិតសម្រាប់ការជ្រើសរើសនេះទេ','No letters for this choice']))}</p>`;
+}
+function incForm(){
+  const f=inc.form,star=' <b>*</b>';
+  $('#main').innerHTML=`<div class="top"><div><h1>${esc(f.id?T(['កែលិខិត','Edit letter']):T(['បញ្ចូលលិខិតចូល','Add incoming letter']))}</h1></div><div style="display:flex;gap:8px"><button class="menu-btn ghost" data-act="menu">☰</button><button type="button" class="ghost" data-act="icback">‹ ${esc(T(['ត្រឡប់','Back']))}</button></div></div>
+  <div class="card" id="icBody"><div class="fields">
+   <div><label for="ifNo">${esc(T(['លេខលិខិត (ទុកទទេ បើគ្មានលេខ)','Letter number (leave empty if it has none)']))}</label><input id="ifNo" maxlength="100" autocomplete="off" value="${esc(f.no)}"></div>
+   <div><label for="ifDate">${esc(T(INC_DATE))}${star}</label><input id="ifDate" type="date" value="${esc(f.date)}"></div>
+   <div class="w"><label for="ifSubject">${esc(T(['កម្មវត្ថុ','Subject']))}${star}</label><textarea id="ifSubject" maxlength="2000" style="min-height:110px">${esc(f.subject)}</textarea></div>
+   <div class="w"><label for="ifFrom">${esc(T(['មកពី','From']))}${star}</label><input id="ifFrom" list="ifFromL" maxlength="255" autocomplete="off" value="${esc(f.sender)}"><datalist id="ifFromL">${inc.data.senders.map(v=>`<option value="${esc(v)}"></option>`).join('')}</datalist></div></div>
+   <div class="bar2"><button type="button" class="pri" data-act="icsave">${esc(T(['រក្សាទុក','Save']))}</button></div></div>`;
+}
+function incCollect(){
+  if(inc.form&&$('#icBody'))Object.assign(inc.form,{no:$('#ifNo').value.trim(),date:$('#ifDate').value,subject:$('#ifSubject').value.trim(),sender:$('#ifFrom').value.trim()});
+}
+async function incSave(b){
+  incCollect();const f=inc.form;
+  const miss=[!f.date&&INC_DATE,!f.subject&&['កម្មវត្ថុ','Subject'],!f.sender&&['មកពី','From']].filter(Boolean);
+  if(miss.length){toast(T(['សូមបំពេញ: ','Please fill in: '])+miss.map(T).join(', '));return}
+  b.disabled=true;
+  try{await api('incoming_save',f)}catch(e){b.disabled=false;return}
+  // move to a period that holds the letter, so it is visible straight away
+  inc.year=+f.date.slice(0,4);if(!incIn(f.date,inc.period))inc.period=+f.date.slice(5,7)<=6?'h1':'h2';inc.text='';
+  toast(T(['បានរក្សាទុក','Saved']));inc.form=null;inc.data=null;render();scrollTo(0,0);
+}
+const incPrint=()=>listPrint(incTitle(),`${MINISTRY}<div style="text-align:center;font-size:16px;margin:4px 0 8px 32%;text-decoration:underline">${esc(incTitle())}</div>`,
+  `${listHead([5,18,49,28],INC_HEAD)}<tbody>${incRows().map((x,i)=>`<tr><td>${khN(i+1)}</td><td>${esc(x.no)}</td><td class="s">${esc(x.subject)}</td><td>${esc(x.sender)}</td></tr>`).join('')}</tbody>`,'font-weight:400;font-size:14px');
+const incWord=b=>listWord(b,'incoming-docx',incTitle(),incRows().map(x=>({no:x.no,subject:x.subject,sender:x.sender})));
+const incCsv=()=>listCsv(incTitle(),[[...INC_HEAD,INC_DATE].map(T),...incRows().map((x,i)=>[i+1,x.no,x.subject,x.sender,fmtD(x.date)])]);
 
 /* ---------- CV ---------- */
 function cvHTML(r){
@@ -937,6 +1003,7 @@ function go(h){
   if(dirty&&view==='profile'&&!confirmLeave())return;
   dirty=false;$('#side').classList.remove('open');
   if(h==='register'&&can(...LETTER_USERS)){reg.form=null;reg.data=null;view=h;cur=null}
+  else if(h==='incoming'&&can(...LETTER_USERS)){inc.form=null;inc.data=null;view=h;cur=null}
   else if(officeOnly()){office.form=null;office.loaded=false;view='office'}
   else if(h==='new'){cur={id:uid(),isNew:true,approval:'draft'};tab='personal';view='profile'}
   else if(h==='missing'){q={docs:'missing'};page=0;view='staff';cur=null}
@@ -951,6 +1018,7 @@ addEventListener('hashchange',()=>go(location.hash.slice(1)));
 document.addEventListener('input',e=>{
   const k=e.target.dataset.q;
   if(k!==undefined){q[k]=e.target.value;page=0;table();return}
+  if(e.target.id==='icText'){inc.text=e.target.value;incTable();return}
   if(e.target.id==='rgText'){reg.text=e.target.value;regTable();return}
   if(e.target.id==='ltText'){office.text=e.target.value;letterTable();return}
   if(e.target.closest('#offBody'))letterMiss();
@@ -958,6 +1026,8 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',async e=>{
   if(e.target.id==='dashMonth'){dash.month=e.target.value;dash();$('#dashMonth')?.focus();return}
+  if(e.target.id==='icYear'){inc.year=+e.target.value;inc.data=null;render();return}
+  if(e.target.id==='icPeriod'){inc.period=e.target.value;incTable();return}
   if(e.target.id==='rgYear'){reg.year=+e.target.value;reg.data=null;render();return}
   if(e.target.id==='rgMonth'){reg.month=+e.target.value;regTable();return}
   if(e.target.id==='rgType'){reg.type=e.target.value;regTable();return}
@@ -991,7 +1061,7 @@ document.addEventListener('click',async e=>{
   const d=b.dataset;
   if(b.matches('a[href^="#"]')){e.preventDefault();const h=b.getAttribute('href').slice(1);if(location.hash.slice(1)===h)go(h);else location.hash=h;return}
   if(d.themeSet){document.documentElement.dataset.theme=d.themeSet;try{localStorage.setItem('lm-theme',d.themeSet)}catch(_){}themeUI();return}
-  if(d.lang){lang=d.lang;try{localStorage.setItem('lm-lang',lang)}catch(_){}if(!user){loginView();return}if(view==='profile'&&FORMTABS[tab]){const fs=FORMTABS[tab]();Object.assign(cur,collect($('#tabBody'),fs).o)}if(view==='office')letterCollect();if(view==='register')regCollect();render();return}
+  if(d.lang){lang=d.lang;try{localStorage.setItem('lm-lang',lang)}catch(_){}if(!user){loginView();return}if(view==='profile'&&FORMTABS[tab]){const fs=FORMTABS[tab]();Object.assign(cur,collect($('#tabBody'),fs).o)}if(view==='office')letterCollect();if(view==='register')regCollect();if(view==='incoming')incCollect();render();return}
   if(d.go){if(location.hash.slice(1)===d.go)go(d.go);else location.hash=d.go;return}
   if(d.open)return open(d.open);
   if(d.pick!==undefined){const p=dash.sets[+d.pick];if(!p||!p.ids.size)return;q={pick:p};page=0;view='staff';cur=null;hideTip();history.pushState(null,'','#staff');render();scrollTo(0,0);return}
@@ -1001,6 +1071,8 @@ document.addEventListener('click',async e=>{
   if(d.ckword)return ckWord(d.ckword);
   if(d.letter){if(dirty&&!confirmLeave())return;dirty=false;const v=await dialog(T(['ជ្រើសលិខិត','Choose a letter']),`<div style="display:grid;gap:10px">${Object.entries(LETTERS).map(([k,x])=>`<button value="${k}" class="ghost" style="text-align:start">${esc(T(x.l))}</button>`).join('')}</div>`,[['x',T(['បោះបង់','Cancel']),'ghost']]);
     if(!LETTERS[v])return;try{await loadLetters();office.loaded=true}catch(e){return}letterStart(v,d.letter);view='office';cur=null;history.pushState(null,'','#office');render();scrollTo(0,0);return}
+  if(d.icedit){inc.form=clone(inc.data.letters.find(x=>x.id===+d.icedit));render();scrollTo(0,0);return}
+  if(d.icdel){const x=inc.data.letters.find(x=>x.id===+d.icdel);const v=await dialog(T(['លុបលិខិតនេះ?','Delete this letter?']),`<p><b>${esc(x.no)}</b> ${esc(x.sender)}</p><p>${esc(x.subject)}</p><p>${esc(T(['លិខិតនេះនឹងត្រូវលុបចេញពីតារាង។','It is removed from the register.']))}</p>`,[['x',T(['បោះបង់','Cancel']),'ghost'],['ok',T(['លុប','Delete']),'red']]);if(v==='ok'){try{await api('incoming_delete',{id:x.id});inc.data=null;render()}catch(e){}}return}
   if(d.rgedit){reg.form=clone(reg.data.letters.find(x=>x.id===+d.rgedit));reg.form.keep={type:reg.form.type,year:reg.form.year,seq:reg.form.seq};reg.used=reg.data;render();scrollTo(0,0);return}
   if(d.rgdel){const x=reg.data.letters.find(x=>x.id===+d.rgdel);const v=await dialog(T(['លុបលិខិតនេះ?','Delete this letter?']),`<p><b>${esc(regNo(x))}</b> · ${esc(x.subject)}</p><p>${esc(T(['លិខិតនេះនឹងត្រូវលុបចេញពីតារាង ហើយលេខរបស់វាអាចប្រើម្តងទៀតបាន។','It is removed from the register, and its number can be used again.']))}</p>`,[['x',T(['បោះបង់','Cancel']),'ghost'],['ok',T(['លុប','Delete']),'red']]);if(v==='ok'){try{await api('outgoing_delete',{id:x.id});reg.data=null;render()}catch(e){}}return}
   if(d.ltnew){letterStart(d.ltnew,'');render();scrollTo(0,0);return}
@@ -1021,7 +1093,7 @@ document.addEventListener('click',async e=>{
   if(d.approve){try{await api('approve',{id:d.approve});await refresh();if(cur&&cur.id===d.approve)cur=await loadFull(cur.id);toast(T(['បានអនុម័ត','Approved']));render()}catch(e){}return}
   if(d.return){const v=await dialog(T(['បញ្ជូនត្រឡប់ដើម្បីកែ','Return for correction']),`<label for="retNote">${esc(T(['មូលហេតុ','Reason']))}</label><textarea id="retNote"></textarea>`,[['x',T(['បោះបង់','Cancel']),'ghost'],['ok',T(['បញ្ជូនត្រឡប់','Return']),'red']]);if(v==='ok'){try{await api('return',{id:d.return,note:$('#retNote').value.trim()});await refresh();render()}catch(e){}}return}
   switch(d.act){
-    case 'logout':await api('logout',{}).catch(()=>{});user=null;staff=new Map();cur=null;view='dash';office.form=null;office.list=[];office.loaded=false;reg.form=null;reg.data=null;loginView();break;
+    case 'logout':await api('logout',{}).catch(()=>{});user=null;staff=new Map();cur=null;view='dash';office.form=null;office.list=[];office.loaded=false;reg.form=null;reg.data=null;inc.form=null;inc.data=null;loginView();break;
     case 'adduser':editUser('');break;
     case 'pw':changePw();break;
     case 'menu':$('#side').classList.toggle('open');break;
@@ -1035,6 +1107,12 @@ document.addEventListener('click',async e=>{
       if(bad.length)toast(T(['សូមសរសេរមូលហេតុសម្រាប់ឯកសារលេខ ','Please write the reason for document no. '])+bad.join(', '));
       await saveRecord('checklist');break}
     case 'rgnew':await regStart();break;
+    case 'icnew':inc.form={id:0,date:nowDay(),no:'',subject:'',sender:''};render();scrollTo(0,0);break;
+    case 'icback':inc.form=null;render();break;
+    case 'icsave':await incSave(b);break;
+    case 'icprint':incPrint();break;
+    case 'icword':await incWord(b);break;
+    case 'iccsv':incCsv();break;
     case 'rgback':reg.form=null;render();break;
     case 'rgsave':await regSave(b);break;
     case 'rgused':await regUsed();break;
@@ -1066,7 +1144,7 @@ async function start(){
   try{await refresh()}catch(e){return}
   mode='mysql';
   const h=location.hash.slice(1);
-  view=['dash','staff','approvals','backup','users','audit','office','register'].includes(h)?h:'dash';
+  view=['dash','staff','approvals','backup','users','audit','office','register','incoming'].includes(h)?h:'dash';
   if(h==='missing'&&!officeOnly())go('missing');else if(h==='new'&&can('admin','hr'))go('new');else render();
   if(user.mustChangePw)changePw(true);
 }

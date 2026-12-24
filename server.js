@@ -411,15 +411,49 @@ api.post('/outgoing_delete', need('admin'), h(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// Word file of the register, for the letters shown on the page (month, type and search are chosen there)
-api.post('/outgoing-docx', need(...LETTER_ROLES), h(async (req, res) => {
+// Word file of a register, for the letters shown on the page (period, type and search are chosen there)
+const registerDocx = form => h(async (req, res) => {
   const b = req.body || {}, t = (v, n) => String(v ?? '').slice(0, n);
   if (!Array.isArray(b.rows) || b.rows.length > 20000) fail(400, 'No data');
-  const title = t(b.title, 200) || 'តារាងលិខិតចេញ';
-  const buf = await buildRegisterDocx({ title, rows: b.rows.map(r => ({ no: t(r?.no, 60), subject: t(r?.subject, 2000), recipient: t(r?.recipient, 255), copies: t(r?.copies, 5), date: t(r?.date, 10) })) });
+  const title = t(b.title, 200) || (form === 'incoming' ? 'តារាងលិខិតចូល' : 'តារាងលិខិតចេញ');
+  const buf = await buildRegisterDocx({ form, title, rows: b.rows.map(r => ({ no: t(r?.no, 100), subject: t(r?.subject, 2000), recipient: t(r?.recipient, 255), sender: t(r?.sender, 255), copies: t(r?.copies, 5), date: t(r?.date, 10) })) });
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   res.setHeader('Content-Disposition', `attachment; filename="register.docx"; filename*=UTF-8''${encodeURIComponent(title.replace(/[\\/:*?"<>|\r\n]+/g, '_') + '.docx')}`);
   res.send(buf);
+});
+api.post('/outgoing-docx', need(...LETTER_ROLES), registerDocx('outgoing'));
+api.post('/incoming-docx', need(...LETTER_ROLES), registerDocx('incoming'));
+
+// Register of incoming letters. The number is the sender's own, so it may be empty or repeat.
+api.get('/incoming', need(...LETTER_ROLES), h(async (req, res) => {
+  const year = outYear(req.query.year);
+  const [rows] = await pool.query("SELECT i.*, COALESCE(NULLIF(u.full_name,''), u.username) AS by_name FROM incoming_letters i LEFT JOIN users u ON u.id=i.created_by WHERE i.received_date BETWEEN ? AND ? ORDER BY i.received_date, i.id", [`${year}-01-01`, `${year}-12-31`]);
+  const [from] = await pool.query('SELECT sender FROM incoming_letters GROUP BY sender ORDER BY MAX(id) DESC LIMIT 200');
+  res.json({ year, letters: rows.map(r => ({ id: r.id, date: r.received_date, no: r.letter_no, subject: r.subject, sender: r.sender, by: r.by_name || '' })), senders: from.map(x => x.sender) });
+}));
+
+api.post('/incoming_save', need(...LETTER_ROLES), h(async (req, res) => {
+  const b = req.body || {}, id = +b.id || 0, t = (v, n) => String(v ?? '').trim().slice(0, n);
+  const date = val(b.date, 'date'); if (!date) fail(400, 'Enter the date received');
+  outYear(date.slice(0, 4));
+  const row = { received_date: date, letter_no: t(b.no, 100), subject: t(b.subject, 2000), sender: t(b.sender, 255) };
+  if (!row.subject) fail(400, 'Enter the subject');
+  if (!row.sender) fail(400, 'Enter who the letter is from');
+  let out = id;
+  if (id) {
+    const [[old]] = await pool.query('SELECT id FROM incoming_letters WHERE id=?', [id]); if (!old) fail(404, 'Not found');
+    await pool.query('UPDATE incoming_letters SET ? WHERE id=?', [row, id]);
+  } else [{ insertId: out }] = await pool.query('INSERT INTO incoming_letters SET ?', [{ ...row, created_by: req.session.user.id }]);
+  await audit(pool, req, null, id ? 'incoming edit' : 'incoming', `${row.letter_no || '-'} ${row.sender}`);
+  res.json({ id: out });
+}));
+
+api.post('/incoming_delete', need('admin'), h(async (req, res) => {
+  const [[r]] = await pool.query('SELECT * FROM incoming_letters WHERE id=?', [+req.body.id || 0]);
+  if (!r) fail(404, 'Not found');
+  await pool.query('DELETE FROM incoming_letters WHERE id=?', [r.id]);
+  await audit(pool, req, null, 'incoming delete', `${r.letter_no || '-'} ${r.sender} ${r.subject}`);
+  res.json({ ok: true });
 }));
 
 // Marks numbers from the old paper or Excel list as used, so they are not offered again; free=true undoes it.

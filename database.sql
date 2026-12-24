@@ -160,3 +160,14 @@ CREATE TABLE IF NOT EXISTS outgoing_letters (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY outgoing_no (type, year, seq), INDEX (letter_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Register of incoming letters (តារាងលិខិតចូល). The number belongs to the sender: it may be empty or appear on several letters.
+CREATE TABLE IF NOT EXISTS incoming_letters (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  received_date DATE NOT NULL, letter_no VARCHAR(100) NOT NULL DEFAULT '',
+  subject TEXT NOT NULL, sender VARCHAR(255) NOT NULL,
+  created_by INT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX (received_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

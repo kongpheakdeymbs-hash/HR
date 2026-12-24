@@ -290,10 +290,9 @@ const ICONS={inbox:'<path d="M4 13l3-9h10l3 9v7H4zM4 13h5l1 3h4l1-3h5"/>',letter
 const icon=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
 function nav(){
   const pend=[...staff.values()].filter(r=>r.approval==='pending').length;
-  const letters=['office',['ផ្នែករដ្ឋបាល','Administration Office'],'letter'];
   const register=['register',['តារាងលិខិតចេញ','Outgoing letters'],'log'];
   const incoming=['incoming',['តារាងលិខិតចូល','Incoming letters'],'inbox'];
-  const items=officeOnly()?[letters,register,incoming]:[['dash',['ផ្ទាំងដើម','Dashboard'],'home'],['staff',['ស្វែងរកបុគ្គលិក','Staff search'],'search'],can('admin','hr')&&['new',['បញ្ចូលបុគ្គលិកថ្មី','Add new staff'],'add'],['approvals',['ការអនុម័ត','Approvals'],'check',pend],['missing',['ខ្វះឯកសារ (១-៩)','Missing documents'],'file',[...staff.values()].filter(r=>isActive(r)&&docMissing(r).length).length],can('admin','hr')&&letters,can('admin','hr')&&register,can('admin','hr')&&incoming,can('admin','hr')&&['backup',['បម្រុងទុក និងនាំចេញ','Backup & export'],'down'],can('admin')&&['users',['អ្នកប្រើប្រាស់','Users'],'users'],can('admin')&&['audit',['កំណត់ហេតុសកម្មភាព','Activity log'],'log']].filter(Boolean);
+  const items=officeOnly()?[register,incoming]:[['dash',['ផ្ទាំងដើម','Dashboard'],'home'],['staff',['ស្វែងរកបុគ្គលិក','Staff search'],'search'],can('admin','hr')&&['new',['បញ្ចូលបុគ្គលិកថ្មី','Add new staff'],'add'],['approvals',['ការអនុម័ត','Approvals'],'check',pend],['missing',['ខ្វះឯកសារ (១-៩)','Missing documents'],'file',[...staff.values()].filter(r=>isActive(r)&&docMissing(r).length).length],can('admin','hr')&&register,can('admin','hr')&&incoming,can('admin','hr')&&['backup',['បម្រុងទុក និងនាំចេញ','Backup & export'],'down'],can('admin')&&['users',['អ្នកប្រើប្រាស់','Users'],'users'],can('admin')&&['audit',['កំណត់ហេតុសកម្មភាព','Activity log'],'log']].filter(Boolean);
   $('#nav').innerHTML=items.map(([k,l,i,c])=>`<a href="#${k}" class="${((view===k&&!(k==='staff'&&q.docs==='missing'))||(k==='staff'&&view==='profile'&&!cur?.isNew&&q.docs!=='missing')||(k==='missing'&&(view==='staff'||view==='profile')&&q.docs==='missing')||(k==='new'&&view==='profile'&&cur?.isNew))?'on':''}">${icon(i)}${esc(T(l))}${c?`<span class="cnt">${c}</span>`:''}</a>`).join('');
   $$('.lang button[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
   themeUI();
@@ -308,7 +307,7 @@ function themeUI(){
   $$('[data-tl]').forEach(x=>x.textContent=T(x.dataset.tl==='light'?['ភ្លឺ','Light']:['ងងឹត','Dark']));
 }
 /* ---------- views ---------- */
-function render(){if(!user)return loginView();if(officeOnly()&&!['register','incoming'].includes(view))view='office';$('#main').classList.remove('login-main');$('#side').style.display='';$('.app').style.display='';nav();({dash,staff:list,approvals,backup,profile,users:usersView,audit:auditView,office:officeView,register:registerView,incoming:incomingView}[view]||dash)();}
+function render(){if(!user)return loginView();if(officeOnly()&&view!=='incoming')view='register';$('#main').classList.remove('login-main');$('#side').style.display='';$('.app').style.display='';nav();({dash,staff:list,approvals,backup,profile,users:usersView,audit:auditView,office:officeView,register:registerView,incoming:incomingView}[view]||dash)();}
 function loginView(){
   $('#side').style.display='none';$('.app').style.display='block';$('#main').classList.add('login-main');
   $('#main').innerHTML=`<div><div style="display:flex;gap:12px;align-items:center;margin-bottom:20px"><img src="logo.png?v=2" width="72" height="120" alt="" class="logo"><div><h1 style="font-size:26px">មន្ទីរពេទ្យ LUANG MÈ</h1><p class="sub" style="margin:0">${esc(T(['ប្រព័ន្ធគ្រប់គ្រងព័ត៌មានបុគ្គលិក','Staff information system']))}</p></div></div>
@@ -318,7 +317,7 @@ function loginView(){
   $('#loginF').onsubmit=async e=>{e.preventDefault();$('#lerr').textContent='';try{const j=await api('login',{username:$('#lu').value,password:$('#lp').value},{quiet:true});user=j.user;await start()}catch(err){$('#lerr').textContent=err.message==='auth'?'':err.message}};
 }
 async function usersView(){
-  $('#main').innerHTML=`<div class="top"><div><h1>${esc(T(['អ្នកប្រើប្រាស់','Users']))}</h1><p class="sub">${esc(T(['អ្នកគ្រប់គ្រង: គ្រប់យ៉ាង · មន្ត្រីបុគ្គលិក: បញ្ចូល និងកែ · អ្នកអនុម័ត: អនុម័ត · អ្នកមើល: មើលតែប៉ុណ្ណោះ · ផ្នែករដ្ឋបាល: តែទំព័រលិខិត មិនអាចចូលទិន្នន័យ HR','Administrator: everything · HR officer: add and edit · Approver: approve · Viewer: read only · Administration Office: letters pages only, no HR access']))}</p></div><div style="display:flex;gap:8px"><button class="menu-btn ghost" data-act="menu">☰</button><button type="button" class="pri" data-act="adduser">+ ${esc(T(['បន្ថែមអ្នកប្រើ','Add user']))}</button></div></div><div class="card scroll" id="ulist"><p class="empty">…</p></div>`;
+  $('#main').innerHTML=`<div class="top"><div><h1>${esc(T(['អ្នកប្រើប្រាស់','Users']))}</h1><p class="sub">${esc(T(['អ្នកគ្រប់គ្រង: គ្រប់យ៉ាង · មន្ត្រីបុគ្គលិក: បញ្ចូល និងកែ · អ្នកអនុម័ត: អនុម័ត · អ្នកមើល: មើលតែប៉ុណ្ណោះ · ផ្នែករដ្ឋបាល: តែតារាងលិខិតចេញ និងលិខិតចូល មិនអាចចូលទិន្នន័យ HR','Administrator: everything · HR officer: add and edit · Approver: approve · Viewer: read only · Administration Office: letter registers only, no HR access']))}</p></div><div style="display:flex;gap:8px"><button class="menu-btn ghost" data-act="menu">☰</button><button type="button" class="pri" data-act="adduser">+ ${esc(T(['បន្ថែមអ្នកប្រើ','Add user']))}</button></div></div><div class="card scroll" id="ulist"><p class="empty">…</p></div>`;
   const j=await api('users');usersView.list=j.users;
   $('#ulist').innerHTML=`<table class="stack"><thead><tr><th>${esc(T(['ឈ្មោះអ្នកប្រើ','Username']))}</th><th>${esc(T(['ឈ្មោះ','Name']))}</th><th>${esc(T(['តួនាទី','Role']))}</th><th>${esc(T(['ស្ថានភាព','Status']))}</th><th>${esc(T(['ចូលចុងក្រោយ','Last sign-in']))}</th><th></th></tr></thead><tbody>${j.users.map(u=>`<tr><td><b>${esc(u.username)}</b></td><td>${esc(u.name)}</td><td>${esc(T(ROLE[u.role]||[u.role,u.role]))}</td><td>${+u.active?badge('approved').replace(/>[^<]+</,'>'+esc(T(['សកម្ម','Active']))+'<'):badge('returned').replace(/>[^<]+</,'>'+esc(T(['បិទ','Disabled']))+'<')}</td><td>${esc(u.lastLogin||'')}</td><td><button type="button" class="sm" data-user="${esc(u.id)}">${esc(T(['កែ','Edit']))}</button></td></tr>`).join('')}</tbody></table>`;
 }
@@ -788,7 +787,7 @@ const REG_HEAD=[['ល/រ','No.'],['លេខលិខិត','Letter number'],[
 function regTable(){
   const rs=regRows();
   $('#rgTitle').textContent=regTitle();$('#rgCount').textContent=T([`សរុប ${khN(rs.length)} លិខិត`,`${rs.length} letter${rs.length===1?'':'s'}`]);
-  $('#rgTbl').innerHTML=rs.length?`<table class="stack"><thead><tr>${[...REG_HEAD,['','']].map(h=>`<th style="white-space:nowrap">${esc(T(h))}</th>`).join('')}</tr></thead><tbody>${rs.map((x,i)=>`<tr><td>${esc(T([khN(i+1),i+1]))}</td><td style="white-space:nowrap"><b>${esc(regNo(x))}</b></td><td style="white-space:pre-line">${esc(x.subject)}</td><td>${esc(x.recipient)}</td><td style="white-space:nowrap">${esc(T([khN(x.copies)+'ច្បាប់',x.copies]))}</td><td style="white-space:nowrap">${esc(fmtD(x.date)||T(['មិនទាន់ដាក់','Not set']))}</td><td style="white-space:nowrap">${x.auto?`<small style="color:var(--mute)">${esc(T(['ពីផ្នែករដ្ឋបាល','From Administration Office']))}</small>`:`<button type="button" class="sm ghost" data-rgedit="${x.id}">${esc(T(['កែ','Edit']))}</button>${can('admin')?` <button type="button" class="sm ghost" data-rgdel="${x.id}">${esc(T(['លុប','Delete']))}</button>`:''}`}</td></tr>`).join('')}</tbody></table>`:`<p class="empty">${esc(T(['គ្មានលិខិតសម្រាប់ការជ្រើសរើសនេះទេ','No letters for this choice']))}</p>`;
+  $('#rgTbl').innerHTML=rs.length?`<table class="stack"><thead><tr>${[...REG_HEAD,['','']].map(h=>`<th style="white-space:nowrap">${esc(T(h))}</th>`).join('')}</tr></thead><tbody>${rs.map((x,i)=>`<tr><td>${esc(T([khN(i+1),i+1]))}</td><td style="white-space:nowrap"><b>${esc(regNo(x))}</b></td><td style="white-space:pre-line">${esc(x.subject)}</td><td>${esc(x.recipient)}</td><td style="white-space:nowrap">${esc(T([khN(x.copies)+'ច្បាប់',x.copies]))}</td><td style="white-space:nowrap">${esc(fmtD(x.date)||T(['មិនទាន់ដាក់','Not set']))}</td><td style="white-space:nowrap">${x.auto?`<small style="color:var(--mute)">${esc(T(['បញ្ចូលដោយស្វ័យប្រវត្តិ','Added automatically']))}</small>`:`<button type="button" class="sm ghost" data-rgedit="${x.id}">${esc(T(['កែ','Edit']))}</button>${can('admin')?` <button type="button" class="sm ghost" data-rgdel="${x.id}">${esc(T(['លុប','Delete']))}</button>`:''}`}</td></tr>`).join('')}</tbody></table>`:`<p class="empty">${esc(T(['គ្មានលិខិតសម្រាប់ការជ្រើសរើសនេះទេ','No letters for this choice']))}</p>`;
 }
 /** Free numbers for the form's type and year. A letter being edited keeps its own number in the list. */
 function regFree(){
@@ -1002,9 +1001,8 @@ function sample(){
 function go(h){
   if(dirty&&view==='profile'&&!confirmLeave())return;
   dirty=false;$('#side').classList.remove('open');
-  if(h==='register'&&can(...LETTER_USERS)){reg.form=null;reg.data=null;view=h;cur=null}
+  if(officeOnly()?h!=='incoming':h==='register'&&can(...LETTER_USERS)){reg.form=null;reg.data=null;view=h;cur=null}
   else if(h==='incoming'&&can(...LETTER_USERS)){inc.form=null;inc.data=null;view=h;cur=null}
-  else if(officeOnly()){office.form=null;office.loaded=false;view='office'}
   else if(h==='new'){cur={id:uid(),isNew:true,approval:'draft'};tab='personal';view='profile'}
   else if(h==='missing'){q={docs:'missing'};page=0;view='staff';cur=null}
   else if(['dash','staff','approvals','backup','users','audit','office'].includes(h)){if(h==='office'){office.form=null;office.loaded=false}if(h==='staff'){delete q.docs;delete q.pick}view=h;cur=null}

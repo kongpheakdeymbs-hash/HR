@@ -450,7 +450,7 @@ api.post('/incoming_save', need(...LETTER_ROLES), h(async (req, res) => {
   res.json({ id: out });
 }));
 
-api.post('/incoming_delete', need('admin'), h(async (req, res) => {
+api.post('/incoming_delete', need(...LETTER_ROLES), h(async (req, res) => {
   const [[r]] = await pool.query('SELECT * FROM incoming_letters WHERE id=?', [+req.body.id || 0]);
   if (!r) fail(404, 'Not found');
   await pool.query('DELETE FROM incoming_letters WHERE id=?', [r.id]);

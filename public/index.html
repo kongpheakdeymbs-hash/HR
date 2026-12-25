@@ -42,7 +42,7 @@ aside{background:var(--side);backdrop-filter:var(--frost);-webkit-backdrop-filte
 .brand{display:flex;gap:10px;align-items:center;margin:0 6px 20px}
 .brand .logo{flex:none}
 .logo{object-fit:contain}
-.brand b{display:block;font-size:17px;line-height:1.2;color:var(--side-ink)}.brand span{font-size:12px;color:var(--side-ink)}
+.brand b{display:block;font-size:16px;line-height:1.5;color:var(--side-ink);white-space:nowrap}.brand b.en{font-size:13px;line-height:1.3}.brand span{font-size:12px;color:var(--side-ink)}
 aside a{color:var(--side-ink);text-decoration:none;padding:10px 12px;border-radius:14px;display:flex;gap:12px;align-items:center;font-weight:600}
 aside a svg{flex:none;width:22px;height:22px;color:#fff}
 aside a:hover{background:rgba(255,255,255,.14)}aside a.on{background:light-dark(rgba(255,255,255,.94),rgba(120,165,255,.3));color:light-dark(#1a45c0,#fff);box-shadow:0 6px 18px rgba(5,20,80,.22)}aside a.on svg{color:light-dark(#1d4fd0,#fff)}
@@ -153,7 +153,7 @@ aside,.noprint,#tip,.toast{display:none!important}.app{display:block}main{paddin
 <aside id="side">
   <div class="brand">
     <img src="logo.png?v=2" width="43" height="72" alt="" class="logo">
-    <div><b>LUANG MÈ</b><span id="brandSub">មន្ទីរពេទ្យ · HR</span></div>
+    <div><b>មន្ទីរពេទ្យ ហ្លួង ម៉ែ</b><b class="en">LUANG MÈ HOSPITAL</b><span id="brandSub">HR</span></div>
   </div>
   <nav id="nav"></nav>
   <div class="lang"><button data-lang="kh">ខ្មែរ</button><button data-lang="en">English</button></div>
@@ -297,7 +297,7 @@ function nav(){
   $('#nav').innerHTML=items.map(([k,l,i,c])=>`<a href="#${k}" class="${((view===k&&!(k==='staff'&&q.docs==='missing'))||(k==='staff'&&view==='profile'&&!cur?.isNew&&q.docs!=='missing')||(k==='missing'&&(view==='staff'||view==='profile')&&q.docs==='missing')||(k==='new'&&view==='profile'&&cur?.isNew))?'on':''}">${icon(i)}${esc(T(l))}${c?`<span class="cnt">${c}</span>`:''}</a>`).join('');
   $$('.lang button[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
   themeUI();
-  $('#brandSub').textContent=T(['មន្ទីរពេទ្យ · ប្រព័ន្ធគ្រប់គ្រងបុគ្គលិក','Hospital · HR system']);
+  $('#brandSub').textContent=T(['ប្រព័ន្ធគ្រប់គ្រងបុគ្គលិក','HR system']);
   $('#modeTxt').innerHTML=user?`<div style="font-size:14px;opacity:1"><b>${esc(user.name||user.username)}</b><br>${esc(T(ROLE[user.role]||[user.role,user.role]))}</div><div style="display:flex;gap:6px;margin-top:8px"><button type="button" class="sm" style="flex:1;background:var(--side2);color:#fff" data-act="pw">${esc(T(['ប្តូរពាក្យសម្ងាត់','Password']))}</button><button type="button" class="sm" style="flex:1;background:var(--side2);color:#fff" data-act="logout">${esc(T(['ចាកចេញ','Sign out']))}</button></div><div style="margin-top:8px">MySQL</div>`:'';
   document.documentElement.lang=lang==='kh'?'km':'en';
 }
@@ -311,7 +311,7 @@ function themeUI(){
 function render(){if(!user)return loginView();if(officeOnly()&&!['register','incoming'].includes(view))view='office';$('#main').classList.remove('login-main');$('#side').style.display='';$('.app').style.display='';nav();({dash,staff:list,approvals,backup,profile,users:usersView,audit:auditView,office:officeView,register:registerView,incoming:incomingView}[view]||dash)();}
 function loginView(){
   $('#side').style.display='none';$('.app').style.display='block';$('#main').classList.add('login-main');
-  $('#main').innerHTML=`<div><div style="display:flex;gap:12px;align-items:center;margin-bottom:20px"><img src="logo.png?v=2" width="72" height="120" alt="" class="logo"><div><h1 style="font-size:26px">មន្ទីរពេទ្យ LUANG MÈ</h1><p class="sub" style="margin:0">${esc(T(['ប្រព័ន្ធគ្រប់គ្រងព័ត៌មានបុគ្គលិក','Staff information system']))}</p></div></div>
+  $('#main').innerHTML=`<div><div style="display:flex;gap:12px;align-items:center;margin-bottom:20px"><img src="logo.png?v=2" width="72" height="120" alt="" class="logo"><div><h1 style="font-size:26px">មន្ទីរពេទ្យ ហ្លួង ម៉ែ<span style="display:block;font-size:18px;margin-top:10px">LUANG MÈ HOSPITAL</span></h1><p class="sub" style="margin:0">${esc(T(['ប្រព័ន្ធគ្រប់គ្រងព័ត៌មានបុគ្គលិក','Staff information system']))}</p></div></div>
   <form class="card" id="loginF"><div class="fields" style="grid-template-columns:1fr"><div><label for="lu">${esc(T(['ឈ្មោះអ្នកប្រើ','Username']))}</label><input id="lu" autocomplete="username" required></div><div><label for="lp">${esc(T(['ពាក្យសម្ងាត់','Password']))}</label><input id="lp" type="password" autocomplete="current-password" required></div></div><p id="lerr" style="color:var(--acc);min-height:1.5em;margin:10px 0 0"></p><button class="pri" style="width:100%">${esc(T(['ចូលប្រើប្រាស់','Sign in']))}</button></form>
   <div class="lang" style="margin:14px 0"><button type="button" data-lang="kh" class="${lang==='kh'?'on':''}" >ខ្មែរ</button><button type="button" data-lang="en" class="${lang==='en'?'on':''}" >English</button></div><div class="lang theme" style="margin:0"><button type="button" data-theme-set="light" aria-label="Light mode">☀ <span data-tl="light"></span></button><button type="button" data-theme-set="dark" aria-label="Dark mode">☾ <span data-tl="dark"></span></button></div></div>`;
   themeUI();
@@ -909,7 +909,7 @@ async function incomingView(){
 function incTable(){
   const rs=incRows();
   $('#icTitle').textContent=incTitle();$('#icCount').textContent=T([`សរុប ${khN(rs.length)} លិខិត`,`${rs.length} letter${rs.length===1?'':'s'}`]);
-  $('#icTbl').innerHTML=rs.length?`<table class="stack"><thead><tr>${[...INC_HEAD,INC_DATE,['','']].map(h=>`<th style="white-space:nowrap">${esc(T(h))}</th>`).join('')}</tr></thead><tbody>${rs.map((x,i)=>`<tr><td>${esc(T([khN(i+1),i+1]))}</td><td><b>${esc(x.no)}</b></td><td style="white-space:pre-line">${esc(x.subject)}</td><td>${esc(x.sender)}</td><td style="white-space:nowrap">${esc(fmtD(x.date))}</td><td style="white-space:nowrap"><button type="button" class="sm ghost" data-icedit="${x.id}">${esc(T(['កែ','Edit']))}</button>${can('admin')?` <button type="button" class="sm ghost" data-icdel="${x.id}">${esc(T(['លុប','Delete']))}</button>`:''}</td></tr>`).join('')}</tbody></table>`:`<p class="empty">${esc(T(['គ្មានលិខិតសម្រាប់ការជ្រើសរើសនេះទេ','No letters for this choice']))}</p>`;
+  $('#icTbl').innerHTML=rs.length?`<table class="stack"><thead><tr>${[...INC_HEAD,INC_DATE,['','']].map(h=>`<th style="white-space:nowrap">${esc(T(h))}</th>`).join('')}</tr></thead><tbody>${rs.map((x,i)=>`<tr><td>${esc(T([khN(i+1),i+1]))}</td><td><b>${esc(x.no)}</b></td><td style="white-space:pre-line">${esc(x.subject)}</td><td>${esc(x.sender)}</td><td style="white-space:nowrap">${esc(fmtD(x.date))}</td><td style="white-space:nowrap"><button type="button" class="sm ghost" data-icedit="${x.id}">${esc(T(['កែ','Edit']))}</button> <button type="button" class="sm ghost" data-icdel="${x.id}">${esc(T(['លុប','Delete']))}</button></td></tr>`).join('')}</tbody></table>`:`<p class="empty">${esc(T(['គ្មានលិខិតសម្រាប់ការជ្រើសរើសនេះទេ','No letters for this choice']))}</p>`;
 }
 function incForm(){
   const f=inc.form,star=' <b>*</b>';

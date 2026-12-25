@@ -47,7 +47,8 @@ const LISTS = {
 const SECTIONS = ['personal','parents','spouse','guarantor','checklist',...Object.keys(LISTS)];
 const ROLES = ['admin','hr','approver','viewer','office'];
 // 'office' (Administration Office) may only work with letters: every HR page and record is closed to it.
-const HR_VIEW = ['admin','hr','approver','viewer'], LETTER_ROLES = ['admin','hr','office'];
+// The letters are closed to HR in turn; only an Administrator has both.
+const HR_VIEW = ['admin','hr','approver','viewer'], LETTER_ROLES = ['admin','office'];
 
 /* ---------- helpers ---------- */
 class HttpError extends Error { constructor(code, msg) { super(msg); this.code = code; } }

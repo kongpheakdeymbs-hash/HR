@@ -260,14 +260,24 @@ const upload = multer({
   limits: { fileSize: MAX_MB * 1048576, files: 1 },
   fileFilter: (req, f, cb) => cb(null, OK_TYPES[path.extname(f.originalname).toLowerCase()] === f.mimetype),
 });
-api.post('/upload', need('admin', 'hr'), upload.single('file'), h(async (req, res) => {
-  const f = req.file; if (!f) fail(400, 'Only PDF, JPG or PNG files up to ' + MAX_MB + ' MB');
+/** Checks and stores an uploaded file. Files of incoming letters have ids starting with "in-", which keeps them apart from staff documents. */
+async function storeFile(f, prefix = '') {
+  if (!f) fail(400, 'Only PDF, JPG or PNG files up to ' + MAX_MB + ' MB');
   if (!f.buffer.subarray(0, 4).toString('hex').startsWith(MAGIC[f.mimetype])) fail(400, 'That file is not a real PDF, JPG or PNG');
-  const id = crypto.randomBytes(16).toString('hex') + path.extname(f.originalname).toLowerCase();
+  const id = prefix + crypto.randomBytes(16).toString('hex') + path.extname(f.originalname).toLowerCase();
   await pool.query('INSERT INTO stored_files (id, mime, size, data) VALUES (?,?,?,?)', [id, f.mimetype, f.size, f.buffer]);
+  return { filePath: id, fileName: Buffer.from(f.originalname, 'latin1').toString('utf8').slice(0, 200) };
+}
+function sendFile(res, f, name) {
+  res.type(f.mime);
+  res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(name)}`);
+  res.send(f.data);
+}
+api.post('/upload', need('admin', 'hr'), upload.single('file'), h(async (req, res) => {
+  const out = await storeFile(req.file);
   // tidy up files that were uploaded more than a day ago but never saved on a document
-  pool.query('DELETE FROM stored_files WHERE created_at < NOW() - INTERVAL 1 DAY AND id NOT IN (SELECT file_path FROM staff_documents WHERE file_path IS NOT NULL)').catch(() => {});
-  res.json({ filePath: id, fileName: Buffer.from(f.originalname, 'latin1').toString('utf8').slice(0, 200) });
+  pool.query("DELETE FROM stored_files WHERE created_at < NOW() - INTERVAL 1 DAY AND id NOT LIKE 'in-%' AND id NOT IN (SELECT file_path FROM staff_documents WHERE file_path IS NOT NULL)").catch(() => {});
+  res.json(out);
 }));
 
 api.get('/file', need(...HR_VIEW), h(async (req, res) => {
@@ -275,9 +285,7 @@ api.get('/file', need(...HR_VIEW), h(async (req, res) => {
   const [[d]] = await pool.query('SELECT file_name FROM staff_documents WHERE file_path=? LIMIT 1', [p]);
   const [[f]] = await pool.query('SELECT mime, data FROM stored_files WHERE id=?', [p]);
   if (!d || !f) fail(404, 'Not found');
-  res.type(f.mime);
-  res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(d.file_name || p)}`);
-  res.send(f.data);
+  sendFile(res, f, d.file_name || p);
 }));
 
 // Word export of the "ជីវប្រវត្តិសង្ខេប" form, filled from the values the app sends
@@ -432,7 +440,7 @@ api.get('/incoming', need(...LETTER_ROLES), h(async (req, res) => {
   const year = outYear(req.query.year);
   const [rows] = await pool.query("SELECT i.*, COALESCE(NULLIF(u.full_name,''), u.username) AS by_name FROM incoming_letters i LEFT JOIN users u ON u.id=i.created_by WHERE i.received_date BETWEEN ? AND ? ORDER BY i.received_date, i.id", [`${year}-01-01`, `${year}-12-31`]);
   const [from] = await pool.query('SELECT sender FROM incoming_letters GROUP BY sender ORDER BY MAX(id) DESC LIMIT 200');
-  res.json({ year, letters: rows.map(r => ({ id: r.id, date: r.received_date, no: r.letter_no, subject: r.subject, sender: r.sender, by: r.by_name || '' })), senders: from.map(x => x.sender) });
+  res.json({ year, letters: rows.map(r => ({ id: r.id, date: r.received_date, no: r.letter_no, subject: r.subject, sender: r.sender, file: r.file_id || '', fileName: r.file_name || '', by: r.by_name || '' })), senders: from.map(x => x.sender) });
 }));
 
 api.post('/incoming_save', need(...LETTER_ROLES), h(async (req, res) => {
@@ -442,11 +450,21 @@ api.post('/incoming_save', need(...LETTER_ROLES), h(async (req, res) => {
   const row = { received_date: date, letter_no: t(b.no, 100), subject: t(b.subject, 2000), sender: t(b.sender, 255) };
   if (!row.subject) fail(400, 'Enter the subject');
   if (!row.sender) fail(400, 'Enter who the letter is from');
-  let out = id;
+  let out = id, old = null;
+  if (id) { [[old]] = await pool.query('SELECT id, file_id FROM incoming_letters WHERE id=?', [id]); if (!old) fail(404, 'Not found'); }
+  // file: left out = keep the one it has, '' = remove it, otherwise the id that /incoming_upload gave
+  if (b.file !== undefined && (b.file || null) !== (old?.file_id || null)) {
+    if (b.file) {
+      const [[ok]] = /^in-[0-9a-f]{32}\.[a-z]+$/.test(b.file) ? await pool.query('SELECT id FROM stored_files WHERE id=?', [b.file]) : [[]];
+      const [[used]] = await pool.query('SELECT id FROM incoming_letters WHERE file_id=?', [String(b.file)]);
+      if (!ok || used) fail(400, 'The file was not found. Attach it again.');
+    }
+    row.file_id = b.file || null; row.file_name = b.file ? t(b.fileName, 200) || b.file : null;
+  }
   if (id) {
-    const [[old]] = await pool.query('SELECT id FROM incoming_letters WHERE id=?', [id]); if (!old) fail(404, 'Not found');
     await pool.query('UPDATE incoming_letters SET ? WHERE id=?', [row, id]);
   } else [{ insertId: out }] = await pool.query('INSERT INTO incoming_letters SET ?', [{ ...row, created_by: req.session.user.id }]);
+  if (old?.file_id && row.file_id !== undefined) await pool.query('DELETE FROM stored_files WHERE id=?', [old.file_id]);
   await audit(pool, req, null, id ? 'incoming edit' : 'incoming', `${row.letter_no || '-'} ${row.sender}`);
   res.json({ id: out });
 }));
@@ -455,8 +473,24 @@ api.post('/incoming_delete', need(...LETTER_ROLES), h(async (req, res) => {
   const [[r]] = await pool.query('SELECT * FROM incoming_letters WHERE id=?', [+req.body.id || 0]);
   if (!r) fail(404, 'Not found');
   await pool.query('DELETE FROM incoming_letters WHERE id=?', [r.id]);
+  if (r.file_id) await pool.query('DELETE FROM stored_files WHERE id=?', [r.file_id]);
   await audit(pool, req, null, 'incoming delete', `${r.letter_no || '-'} ${r.sender} ${r.subject}`);
   res.json({ ok: true });
+}));
+
+// The scan or PDF of an incoming letter. It is uploaded first and joined to the letter when the letter is saved.
+api.post('/incoming_upload', need(...LETTER_ROLES), upload.single('file'), h(async (req, res) => {
+  const out = await storeFile(req.file, 'in-');
+  // tidy up files that were uploaded more than a day ago but whose letter was never saved
+  pool.query("DELETE s FROM stored_files s WHERE s.id LIKE 'in-%' AND s.created_at < NOW() - INTERVAL 1 DAY AND NOT EXISTS (SELECT 1 FROM incoming_letters i WHERE CAST(i.file_id AS BINARY) = CAST(s.id AS BINARY))").catch(e => console.error('File tidy-up:', e.message));
+  res.json(out);
+}));
+
+api.get('/incoming_file', need(...LETTER_ROLES), h(async (req, res) => {
+  const [[r]] = await pool.query('SELECT file_id, file_name FROM incoming_letters WHERE id=?', [+req.query.id || 0]);
+  const [[f]] = r?.file_id ? await pool.query('SELECT mime, data FROM stored_files WHERE id=?', [r.file_id]) : [[]];
+  if (!f) fail(404, 'Not found');
+  sendFile(res, f, r.file_name || r.file_id);
 }));
 
 // Marks numbers from the old paper or Excel list as used, so they are not offered again; free=true undoes it.

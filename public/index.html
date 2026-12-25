@@ -884,7 +884,7 @@ const inc={year:0,period:'',text:'',data:null,form:null};
 const incIn=(date,p)=>{const m=+date.slice(5,7);return !p||(p==='h1'?m<=6:p==='h2'?m>6:m===+p)};
 const incTitle=()=>`តារាងលិខិតចូល${inc.period==='h1'?'៦ខែ ':inc.period==='h2'?'៦ខែចុង':inc.period?`ប្រចាំខែ${KHM[inc.period-1]} `:'ប្រចាំ'}ឆ្នាំ${khN(inc.year)}`;
 const INC_HEAD=[['ល/រ','No.'],['លេខលិខិត','Letter number'],['កម្មវត្ថុ','Subject'],['មកពី','From']];
-const INC_DATE=['ថ្ងៃទទួល','Date received'];
+const INC_DATE=['ថ្ងៃទទួល','Date received'],INC_FILE=['ឯកសារ','File'];
 function incRows(){
   const s=inc.text.trim().toLowerCase();
   return inc.data.letters.filter(x=>incIn(x.date,inc.period)&&(!s||[x.no,x.subject,x.sender].some(v=>v.toLowerCase().includes(s)||v.includes(khN(s)))));
@@ -909,7 +909,7 @@ async function incomingView(){
 function incTable(){
   const rs=incRows();
   $('#icTitle').textContent=incTitle();$('#icCount').textContent=T([`សរុប ${khN(rs.length)} លិខិត`,`${rs.length} letter${rs.length===1?'':'s'}`]);
-  $('#icTbl').innerHTML=rs.length?`<table class="stack"><thead><tr>${[...INC_HEAD,INC_DATE,['','']].map(h=>`<th style="white-space:nowrap">${esc(T(h))}</th>`).join('')}</tr></thead><tbody>${rs.map((x,i)=>`<tr><td>${esc(T([khN(i+1),i+1]))}</td><td><b>${esc(x.no)}</b></td><td style="white-space:pre-line">${esc(x.subject)}</td><td>${esc(x.sender)}</td><td style="white-space:nowrap">${esc(fmtD(x.date))}</td><td style="white-space:nowrap"><button type="button" class="sm ghost" data-icedit="${x.id}">${esc(T(['កែ','Edit']))}</button> <button type="button" class="sm ghost" data-icdel="${x.id}">${esc(T(['លុប','Delete']))}</button></td></tr>`).join('')}</tbody></table>`:`<p class="empty">${esc(T(['គ្មានលិខិតសម្រាប់ការជ្រើសរើសនេះទេ','No letters for this choice']))}</p>`;
+  $('#icTbl').innerHTML=rs.length?`<table class="stack"><thead><tr>${[...INC_HEAD,INC_DATE,INC_FILE,['','']].map(h=>`<th style="white-space:nowrap">${esc(T(h))}</th>`).join('')}</tr></thead><tbody>${rs.map((x,i)=>`<tr><td>${esc(T([khN(i+1),i+1]))}</td><td><b>${esc(x.no)}</b></td><td style="white-space:pre-line">${esc(x.subject)}</td><td>${esc(x.sender)}</td><td style="white-space:nowrap">${esc(fmtD(x.date))}</td><td style="white-space:nowrap">${x.file?`<button type="button" class="sm pri" data-icview="${x.id}" title="${esc(x.fileName)}">${esc(T(['មើលឯកសារ','View file']))}</button>`:`<button type="button" class="sm ghost" data-icedit="${x.id}">+ ${esc(T(['ភ្ជាប់','Attach']))}</button>`}</td><td style="white-space:nowrap"><button type="button" class="sm ghost" data-icedit="${x.id}">${esc(T(['កែ','Edit']))}</button> <button type="button" class="sm ghost" data-icdel="${x.id}">${esc(T(['លុប','Delete']))}</button></td></tr>`).join('')}</tbody></table>`:`<p class="empty">${esc(T(['គ្មានលិខិតសម្រាប់ការជ្រើសរើសនេះទេ','No letters for this choice']))}</p>`;
 }
 function incForm(){
   const f=inc.form,star=' <b>*</b>';
@@ -918,8 +918,21 @@ function incForm(){
    <div><label for="ifNo">${esc(T(['លេខលិខិត (ទុកទទេ បើគ្មានលេខ)','Letter number (leave empty if it has none)']))}</label><input id="ifNo" maxlength="100" autocomplete="off" value="${esc(f.no)}"></div>
    <div><label for="ifDate">${esc(T(INC_DATE))}${star}</label><input id="ifDate" type="date" value="${esc(f.date)}"></div>
    <div class="w"><label for="ifSubject">${esc(T(['កម្មវត្ថុ','Subject']))}${star}</label><textarea id="ifSubject" maxlength="2000" style="min-height:110px">${esc(f.subject)}</textarea></div>
-   <div class="w"><label for="ifFrom">${esc(T(['មកពី','From']))}${star}</label><input id="ifFrom" list="ifFromL" maxlength="255" autocomplete="off" value="${esc(f.sender)}"><datalist id="ifFromL">${inc.data.senders.map(v=>`<option value="${esc(v)}"></option>`).join('')}</datalist></div></div>
+   <div class="w"><label for="ifFrom">${esc(T(['មកពី','From']))}${star}</label><input id="ifFrom" list="ifFromL" maxlength="255" autocomplete="off" value="${esc(f.sender)}"><datalist id="ifFromL">${inc.data.senders.map(v=>`<option value="${esc(v)}"></option>`).join('')}</datalist></div>
+   <div class="w" id="ifFileBox"></div></div>
    <div class="bar2"><button type="button" class="pri" data-act="icsave">${esc(T(['រក្សាទុក','Save']))}</button></div></div>`;
+  incFileBox();
+}
+/** The attached file in the form. It is uploaded as soon as it is chosen, and joined to the letter on Save. */
+function incFileBox(){
+  const f=inc.form;
+  $('#ifFileBox').innerHTML=`<label for="ifFile">${esc(T(['ឯកសារលិខិត (PDF, JPG, PNG ≤ 10MB)','Letter file (PDF, JPG, PNG up to 10 MB)']))}</label>${f.file?`<p style="margin:0 0 8px;overflow-wrap:anywhere">📎 ${esc(f.fileName)} <button type="button" class="sm ghost" data-act="icnofile">${esc(T(['ដកឯកសារចេញ','Remove file']))}</button></p>`:''}<input type="file" id="ifFile" accept=".pdf,.jpg,.jpeg,.png">`;
+}
+async function incUpload(file){
+  const f=inc.form,save=$('[data-act=icsave]'),fd=new FormData();fd.append('file',file);
+  save.disabled=true;toast(T(['កំពុងផ្ញើឯកសារ…','Uploading the file…']));
+  try{const u=await api('incoming_upload',fd);f.file=u.filePath;f.fileName=u.fileName;toast(T(['បានភ្ជាប់ឯកសារ។ សូមចុច រក្សាទុក','File attached. Now press Save']))}catch(e){}
+  if(inc.form===f&&$('#icBody')){incFileBox();$('[data-act=icsave]').disabled=false}
 }
 function incCollect(){
   if(inc.form&&$('#icBody'))Object.assign(inc.form,{no:$('#ifNo').value.trim(),date:$('#ifDate').value,subject:$('#ifSubject').value.trim(),sender:$('#ifFrom').value.trim()});
@@ -1021,6 +1034,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',async e=>{
   if(e.target.id==='dashMonth'){dash.month=e.target.value;dash();$('#dashMonth')?.focus();return}
   if(e.target.id==='icYear'){inc.year=+e.target.value;inc.data=null;render();return}
+  if(e.target.id==='ifFile'){if(e.target.files[0])await incUpload(e.target.files[0]);return}
   if(e.target.id==='icPeriod'){inc.period=e.target.value;incTable();return}
   if(e.target.id==='rgYear'){reg.year=+e.target.value;reg.data=null;render();return}
   if(e.target.id==='rgMonth'){reg.month=+e.target.value;regTable();return}
@@ -1065,6 +1079,7 @@ document.addEventListener('click',async e=>{
   if(d.ckword)return ckWord(d.ckword);
   if(d.letter){if(dirty&&!confirmLeave())return;dirty=false;const v=await dialog(T(['ជ្រើសលិខិត','Choose a letter']),`<div style="display:grid;gap:10px">${Object.entries(LETTERS).map(([k,x])=>`<button value="${k}" class="ghost" style="text-align:start">${esc(T(x.l))}</button>`).join('')}</div>`,[['x',T(['បោះបង់','Cancel']),'ghost']]);
     if(!LETTERS[v])return;try{await loadLetters();office.loaded=true}catch(e){return}letterStart(v,d.letter);view='office';cur=null;history.pushState(null,'','#office');render();scrollTo(0,0);return}
+  if(d.icview){window.open('api/incoming_file?id='+encodeURIComponent(d.icview),'_blank','noopener');return}
   if(d.icedit){inc.form=clone(inc.data.letters.find(x=>x.id===+d.icedit));render();scrollTo(0,0);return}
   if(d.icdel){const x=inc.data.letters.find(x=>x.id===+d.icdel);const v=await dialog(T(['លុបលិខិតនេះ?','Delete this letter?']),`<p><b>${esc(x.no)}</b> ${esc(x.sender)}</p><p>${esc(x.subject)}</p><p>${esc(T(['លិខិតនេះនឹងត្រូវលុបចេញពីតារាង។','It is removed from the register.']))}</p>`,[['x',T(['បោះបង់','Cancel']),'ghost'],['ok',T(['លុប','Delete']),'red']]);if(v==='ok'){try{await api('incoming_delete',{id:x.id});inc.data=null;render()}catch(e){}}return}
   if(d.rgedit){reg.form=clone(reg.data.letters.find(x=>x.id===+d.rgedit));reg.form.keep={type:reg.form.type,year:reg.form.year,seq:reg.form.seq};reg.used=reg.data;render();scrollTo(0,0);return}
@@ -1101,7 +1116,8 @@ document.addEventListener('click',async e=>{
       if(bad.length)toast(T(['សូមសរសេរមូលហេតុសម្រាប់ឯកសារលេខ ','Please write the reason for document no. '])+bad.join(', '));
       await saveRecord('checklist');break}
     case 'rgnew':await regStart();break;
-    case 'icnew':inc.form={id:0,date:nowDay(),no:'',subject:'',sender:''};render();scrollTo(0,0);break;
+    case 'icnew':inc.form={id:0,date:nowDay(),no:'',subject:'',sender:'',file:'',fileName:''};render();scrollTo(0,0);break;
+    case 'icnofile':inc.form.file='';inc.form.fileName='';incFileBox();break;
     case 'icback':inc.form=null;render();break;
     case 'icsave':await incSave(b);break;
     case 'icprint':incPrint();break;

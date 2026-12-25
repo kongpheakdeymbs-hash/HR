@@ -38,13 +38,13 @@ button:disabled{opacity:.45;box-shadow:none;cursor:default}
 .ghost{background:var(--glass2);border-color:var(--line)}
 .sm{min-height:36px;padding:6px 12px;font-size:14px}
 .app{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
-aside{background:var(--side);backdrop-filter:var(--frost);-webkit-backdrop-filter:var(--frost);border-inline-end:1px solid rgba(255,255,255,.22);padding:20px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px;color:var(--side-ink)}
+aside{background:var(--side);backdrop-filter:var(--frost);-webkit-backdrop-filter:var(--frost);border-inline-end:1px solid rgba(255,255,255,.22);padding:20px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px;color:var(--side-ink);overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.35) transparent}aside>*{flex:none}
 .brand{display:flex;gap:10px;align-items:center;margin:0 6px 20px}
 .brand .logo{flex:none}
 .logo{object-fit:contain}
 .brand b{display:block;font-size:16px;line-height:1.5;color:var(--side-ink);white-space:nowrap}.brand b.en{font-size:13px;line-height:1.3}.brand span{font-size:12px;color:var(--side-ink)}
 aside a,aside .grp{color:var(--side-ink);text-decoration:none;padding:10px 12px;border-radius:14px;display:flex;gap:12px;align-items:center;font-weight:600}
-aside .grp{width:100%;background:transparent;border:0;box-shadow:none;font-size:inherit;text-align:start;justify-content:flex-start}aside .grp i{margin-inline-start:auto;width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .15s}aside .grp[aria-expanded=true] i{transform:translateY(2px) rotate(225deg)}.subnav{margin-inline-start:22px;padding-inline-start:8px;border-inline-start:1px solid rgba(255,255,255,.35)}
+aside .grp{width:100%;background:transparent;border:0;box-shadow:none;font-size:inherit;text-align:start;justify-content:flex-start}aside .grp i{margin-inline-start:auto;width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .15s}aside .grp .cnt+i{margin-inline-start:0}aside .grp[aria-expanded=true] i{transform:translateY(2px) rotate(225deg)}.subnav{margin-inline-start:22px;padding-inline-start:8px;border-inline-start:1px solid rgba(255,255,255,.35)}
 aside a svg,aside .grp svg{flex:none;width:22px;height:22px;color:#fff}
 aside a:hover,aside .grp:hover{background:rgba(255,255,255,.14)}aside a.on,aside .grp.on{background:light-dark(rgba(255,255,255,.94),rgba(120,165,255,.3));color:light-dark(#1a45c0,#fff);box-shadow:0 6px 18px rgba(5,20,80,.22)}aside a.on svg,aside .grp.on svg{color:light-dark(#1d4fd0,#fff)}
 aside a:focus-visible,aside .grp:focus-visible{outline-color:#fff}aside .lang{background:rgba(255,255,255,.16)}aside .lang button.on{background:light-dark(rgba(255,255,255,.94),rgba(120,165,255,.38));color:light-dark(#1a45c0,#fff)!important}aside .lang button:not(.on){color:var(--side-ink)}
@@ -287,17 +287,19 @@ const fields=(fs,o)=>`<div class="fields">${fs.map(f=>input(f,o[f.k])).join('')}
 function collect(root,fs){const o={},miss=[];fs.forEach(f=>{const e=root.querySelector(`[data-k="${f.k}"]`);if(!e)return;o[f.k]=e.value.trim();if(f.req&&!o[f.k])miss.push(T(f.l))});return {o,miss}}
 
 /* ---------- nav ---------- */
-/* The letter pages fold under one menu item. It is closed after signing in, and open after a reload of one of its own pages. */
-const LETTER_PAGES=['office','register','incoming'];
-let lettersOpen=LETTER_PAGES.includes(location.hash.slice(1));
+/* The pages fold under one menu item for HR and one for the letters. Both are closed after signing in; a reload opens the one that holds the page. */
+const NAV_PAGES={hr:['dash','staff','new','approvals','missing','backup','profile'],letters:['office','register','incoming']};
+const navOpen=new Set(Object.keys(NAV_PAGES).filter(g=>NAV_PAGES[g].includes(location.hash.slice(1))));
 const ICONS={inbox:'<path d="M4 13l3-9h10l3 9v7H4zM4 13h5l1 3h4l1-3h5"/>',letter:'<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5"/>',home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',add:'<circle cx="10" cy="8" r="4"/><path d="M3 20c0-4 3-6 7-6s7 2 7 6M19 7v6M16 10h6"/>',check:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',file:'<path d="M6 3h8l4 4v14H6zM12 10v5M12 18v.01"/>',down:'<path d="M12 3v12M7 11l5 5 5-5M4 21h16"/>',users:'<circle cx="9" cy="8" r="4"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M18 14c3 1 4 3 4 6"/>',log:'<path d="M9 6h12M9 12h12M9 18h12M4 6v.01M4 12v.01M4 18v.01"/>'};
 const icon=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
 function nav(){
   const pend=[...staff.values()].filter(r=>r.approval==='pending').length;
-  const letters={group:['ផ្នែករដ្ឋបាល','Administration Office'],icon:'letter',items:[['office',['លិខិតបុគ្គលិក','Staff letters'],'users'],['register',['តារាងលិខិតចេញ','Outgoing letters'],'log'],['incoming',['តារាងលិខិតចូល','Incoming letters'],'inbox']]};
-  const items=officeOnly()?[letters]:[['dash',['ផ្ទាំងដើម','Dashboard'],'home'],['staff',['ស្វែងរកបុគ្គលិក','Staff search'],'search'],can('admin','hr')&&['new',['បញ្ចូលបុគ្គលិកថ្មី','Add new staff'],'add'],['approvals',['ការអនុម័ត','Approvals'],'check',pend],['missing',['ខ្វះឯកសារ (១-៩)','Missing documents'],'file',[...staff.values()].filter(r=>isActive(r)&&docMissing(r).length).length],can(...LETTER_USERS)&&letters,can('admin','hr')&&['backup',['បម្រុងទុក និងនាំចេញ','Backup & export'],'down'],can('admin')&&['users',['អ្នកប្រើប្រាស់','Users'],'users'],can('admin')&&['audit',['កំណត់ហេតុសកម្មភាព','Activity log'],'log']].filter(Boolean);
+  const letters={id:'letters',group:['ផ្នែករដ្ឋបាល','Administration Office'],icon:'letter',items:[['office',['លិខិតបុគ្គលិក','Staff letters'],'users'],['register',['តារាងលិខិតចេញ','Outgoing letters'],'log'],['incoming',['តារាងលិខិតចូល','Incoming letters'],'inbox']]};
+  const items=officeOnly()?[letters]:[{id:'hr',group:['ផ្នែកបុគ្គលិក','Human Resources'],icon:'users',items:[['dash',['ផ្ទាំងដើម','Dashboard'],'home'],['staff',['ស្វែងរកបុគ្គលិក','Staff search'],'search'],can('admin','hr')&&['new',['បញ្ចូលបុគ្គលិកថ្មី','Add new staff'],'add'],['approvals',['ការអនុម័ត','Approvals'],'check',pend],['missing',['ខ្វះឯកសារ (១-៩)','Missing documents'],'file',[...staff.values()].filter(r=>isActive(r)&&docMissing(r).length).length],can('admin','hr')&&['backup',['បម្រុងទុក និងនាំចេញ','Backup & export'],'down']].filter(Boolean)},can(...LETTER_USERS)&&letters,can('admin')&&['users',['អ្នកប្រើប្រាស់','Users'],'users'],can('admin')&&['audit',['កំណត់ហេតុសកម្មភាព','Activity log'],'log']].filter(Boolean);
   const link=([k,l,i,c])=>`<a href="#${k}" class="${((view===k&&!(k==='staff'&&q.docs==='missing'))||(k==='staff'&&view==='profile'&&!cur?.isNew&&q.docs!=='missing')||(k==='missing'&&(view==='staff'||view==='profile')&&q.docs==='missing')||(k==='new'&&view==='profile'&&cur?.isNew))?'on':''}">${icon(i)}${esc(T(l))}${c?`<span class="cnt">${c}</span>`:''}</a>`;
-  $('#nav').innerHTML=items.map(x=>x.group?`<button type="button" class="grp${!lettersOpen&&LETTER_PAGES.includes(view)?' on':''}" data-act="letters" aria-expanded="${lettersOpen}">${icon(x.icon)}${esc(T(x.group))}<i aria-hidden="true"></i></button>${lettersOpen?`<div class="subnav">${x.items.map(link).join('')}</div>`:''}`:link(x)).join('');
+  // a closed item shows the counts of its pages added up, so nothing waiting is hidden
+  const group=x=>{const open=navOpen.has(x.id),n=open?0:x.items.reduce((a,y)=>a+(y[3]||0),0);return `<button type="button" class="grp${!open&&NAV_PAGES[x.id].includes(view)?' on':''}" data-act="navgroup" data-group="${x.id}" aria-expanded="${open}">${icon(x.icon)}${esc(T(x.group))}${n?`<span class="cnt">${n}</span>`:''}<i aria-hidden="true"></i></button>${open?`<div class="subnav">${x.items.map(link).join('')}</div>`:''}`};
+  $('#nav').innerHTML=items.map(x=>x.group?group(x):link(x)).join('');
   $$('.lang button[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
   themeUI();
   $('#brandSub').textContent=T(['ប្រព័ន្ធគ្រប់គ្រងបុគ្គលិក','HR system']);
@@ -318,7 +320,7 @@ function loginView(){
   <form class="card" id="loginF"><div class="fields" style="grid-template-columns:1fr"><div><label for="lu">${esc(T(['ឈ្មោះអ្នកប្រើ','Username']))}</label><input id="lu" autocomplete="username" required></div><div><label for="lp">${esc(T(['ពាក្យសម្ងាត់','Password']))}</label><input id="lp" type="password" autocomplete="current-password" required></div></div><p id="lerr" style="color:var(--acc);min-height:1.5em;margin:10px 0 0"></p><button class="pri" style="width:100%">${esc(T(['ចូលប្រើប្រាស់','Sign in']))}</button></form>
   <div class="lang" style="margin:14px 0"><button type="button" data-lang="kh" class="${lang==='kh'?'on':''}" >ខ្មែរ</button><button type="button" data-lang="en" class="${lang==='en'?'on':''}" >English</button></div><div class="lang theme" style="margin:0"><button type="button" data-theme-set="light" aria-label="Light mode">☀ <span data-tl="light"></span></button><button type="button" data-theme-set="dark" aria-label="Dark mode">☾ <span data-tl="dark"></span></button></div></div>`;
   themeUI();
-  $('#loginF').onsubmit=async e=>{e.preventDefault();$('#lerr').textContent='';try{const j=await api('login',{username:$('#lu').value,password:$('#lp').value},{quiet:true});user=j.user;lettersOpen=false;await start()}catch(err){$('#lerr').textContent=err.message==='auth'?'':err.message}};
+  $('#loginF').onsubmit=async e=>{e.preventDefault();$('#lerr').textContent='';try{const j=await api('login',{username:$('#lu').value,password:$('#lp').value},{quiet:true});user=j.user;navOpen.clear();await start()}catch(err){$('#lerr').textContent=err.message==='auth'?'':err.message}};
 }
 async function usersView(){
   $('#main').innerHTML=`<div class="top"><div><h1>${esc(T(['អ្នកប្រើប្រាស់','Users']))}</h1><p class="sub">${esc(T(['អ្នកគ្រប់គ្រង: គ្រប់យ៉ាង · មន្ត្រីបុគ្គលិក: បញ្ចូល និងកែ (មិនឃើញទំព័រលិខិត) · អ្នកអនុម័ត: អនុម័ត · អ្នកមើល: មើលតែប៉ុណ្ណោះ · ផ្នែករដ្ឋបាល: តែទំព័រលិខិត មិនអាចចូលទិន្នន័យ HR','Administrator: everything · HR officer: add and edit staff, no letters pages · Approver: approve · Viewer: read only · Administration Office: letters pages only, no HR access']))}</p></div><div style="display:flex;gap:8px"><button class="menu-btn ghost" data-act="menu">☰</button><button type="button" class="pri" data-act="adduser">+ ${esc(T(['បន្ថែមអ្នកប្រើ','Add user']))}</button></div></div><div class="card scroll" id="ulist"><p class="empty">…</p></div>`;
@@ -1108,7 +1110,7 @@ document.addEventListener('click',async e=>{
     case 'logout':await api('logout',{}).catch(()=>{});user=null;staff=new Map();cur=null;view='dash';office.form=null;office.list=[];office.loaded=false;reg.form=null;reg.data=null;inc.form=null;inc.data=null;loginView();break;
     case 'adduser':editUser('');break;
     case 'pw':changePw();break;
-    case 'letters':lettersOpen=!lettersOpen;nav();$('#nav .grp').focus();break;
+    case 'navgroup':if(!navOpen.delete(d.group))navOpen.add(d.group);nav();$(`#nav [data-group=${d.group}]`).focus();break;
     case 'menu':$('#side').classList.toggle('open');break;
     case 'back':if(dirty&&!confirmLeave())break;dirty=false;cur=null;view='staff';render();break;
     case 'savetab':{const fs=FORMTABS[tab]();const {o,miss}=collect($('#tabBody'),fs);if(miss.length){toast(T(['សូមបំពេញ: ','Please fill in: '])+miss.join(', '));break}

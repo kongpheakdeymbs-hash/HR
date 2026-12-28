@@ -311,11 +311,13 @@ api.post('/checklist-docx', need(...HR_VIEW), h(async (req, res) => {
 
 // Administration Office letters: the list of issued letters, saving one, and its Word file.
 // They can hold a salary, so only admin, HR and the Administration Office may see them.
+/** How many people a nomination letter names after the first one (one line each). */
+const moreNames = data => Math.max(0, String(data.nominees || '').split('\n').filter(x => x.trim()).length - 1);
 const letterRow = r => ({ id: r.id, kind: r.kind, year: r.year, seq: r.seq, staffId: r.staff_id, staffNo: r.staff_no || '', staffName: r.staff_name,
-  signDate: r.sign_date || '', withPhoto: !!r.with_photo, data: JSON.parse(r.data), by: r.by_name || '', createdAt: ms(r.created_at) });
-// Register of outgoing letters: the letter types, and the two whose numbers are also given out on the Administration Office page
+  signDate: r.sign_date || '', withPhoto: !!r.with_photo, data: JSON.parse(r.data), more: moreNames(JSON.parse(r.data)), by: r.by_name || '', createdAt: ms(r.created_at) });
+// Register of outgoing letters: the letter types, and those whose numbers are also given out on the Administration Office page
 const OUT_TYPES = ['ដអ','បគក','បថគ','បបក','របក','លផព','លថគ','លធដ','លបជ','លស','លអជ','វប','វវ','សសរ','សជណ','ឧទន'];
-const OUT_KIND = { 'វប': 'certificate', 'លបជ': 'confirmation' }, OUT_MAX = 1000;
+const OUT_KIND = { 'វប': 'certificate', 'លបជ': 'confirmation', 'ឧទន': 'nomination' }, OUT_MAX = 1000;
 const LETTER_SQL = "SELECT l.*, COALESCE(NULLIF(u.full_name,''), u.username) AS by_name FROM letters l LEFT JOIN users u ON u.id=l.created_by";
 // The only staff details an Administration Office account gets: what is printed on the letters.
 const LETTER_STAFF = ['staffNo','lastKh','firstKh','lastEn','firstEn','gender','dob','nationality','civilId','position','profession','specialty','techLevel','startDate',
@@ -359,7 +361,7 @@ api.post('/letter_save', need(...LETTER_ROLES), h(async (req, res) => {
     if (used) fail(409, `Number ${seq} is already used on another ${LETTER_KINDS[b.kind].code} letter in ${year}`);
   }
   const src = b.data && typeof b.data === 'object' ? b.data : {};
-  const data = Object.fromEntries(LETTER_FIELDS.map(k => [k, typeof src[k] === 'string' ? src[k].trim().slice(0, 400) : '']));
+  const data = Object.fromEntries(LETTER_FIELDS.map(k => [k, typeof src[k] === 'string' ? src[k].trim().slice(0, ['nominees', 'purpose'].includes(k) ? 3000 : 400) : '']));
   const row = { kind: b.kind, year, seq, staff_id: st ? st.id : old.staff_id, staff_no: st ? st.staff_no : old.staff_no,
     staff_name: st ? `${st.last_kh} ${st.first_kh}` : old.staff_name, sign_date: signDate, with_photo: b.withPhoto ? 1 : 0, data: JSON.stringify(data) };
   let out = id;
@@ -392,7 +394,7 @@ api.get('/outgoing', need(...LETTER_ROLES), h(async (req, res) => {
   const [issued] = await pool.query(LETTER_SQL + ' WHERE l.year=? AND l.kind IN (?) AND l.seq IS NOT NULL', [year, Object.values(OUT_KIND)]);
   const [to] = await pool.query("SELECT recipient FROM outgoing_letters WHERE recipient<>'' GROUP BY recipient ORDER BY MAX(id) DESC LIMIT 200");
   res.json({ year, letters: rows.filter(r => !r.reserved).map(outRow), reserved: rows.filter(r => r.reserved).map(r => ({ type: r.type, seq: r.seq })),
-    issued: issued.map(r => ({ type: Object.keys(OUT_KIND).find(t => OUT_KIND[t] === r.kind), kind: r.kind, year, seq: r.seq, date: r.sign_date || '', made: String(r.created_at).slice(0, 10), name: r.staff_name, by: r.by_name || '' })),
+    issued: issued.map(r => ({ type: Object.keys(OUT_KIND).find(t => OUT_KIND[t] === r.kind), kind: r.kind, year, seq: r.seq, date: r.sign_date || '', made: String(r.created_at).slice(0, 10), name: r.staff_name, more: moreNames(JSON.parse(r.data)), by: r.by_name || '' })),
     recipients: to.map(x => x.recipient) });
 }));
 

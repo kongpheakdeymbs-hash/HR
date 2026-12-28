@@ -26,6 +26,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-grad
 button,input,select,textarea{font:inherit;color:inherit}
 input,select,textarea{width:100%;font-size:16px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:light-dark(rgba(255,255,255,.85),rgba(8,20,46,.55));min-height:44px;transition:border-color .15s,box-shadow .15s}
 textarea{min-height:70px}
+#f_nominees{min-height:130px}
 input:focus,select:focus,textarea:focus{outline:0;border-color:var(--pri2);box-shadow:0 0 0 3px rgba(59,141,245,.22)}
 button:focus-visible,a:focus-visible{outline:2px solid var(--pri2);outline-offset:2px}
 label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px;font-weight:500}
@@ -644,19 +645,25 @@ async function bioWord(id){
 O.titleKh=[['លោក','លោក','លោក (Mr)'],['លោកស្រី','លោកស្រី','លោកស្រី (Mrs)'],['កញ្ញា','កញ្ញា','កញ្ញា (Miss)']];
 O.titleEn=[['Mr','Mr','Mr'],['Mrs','Mrs','Mrs'],['Ms','Ms','Ms'],['Dr','Dr','Dr']];
 const LF={name:F('name','ឈ្មោះ','Name'),gender:F('gender','ភេទ','Sex'),dob:F('dob','ថ្ងៃខែឆ្នាំកំណើត','Date of birth','date'),nationality:F('nationality','សញ្ជាតិ','Nationality'),pob:F('pob','ទីកន្លែងកំណើត','Place of birth','text',0,0,1),address:F('address','ទីលំនៅបច្ចុប្បន្ន','Present address','text',0,0,1),
- startDate:F('startDate','ថ្ងៃចូលបម្រើការងារ','Start date','date'),specialty:F('specialty','មុខជំនាញ','Specialty'),position:F('position','តួនាទី','Position'),salary:F('salary','ប្រាក់បៀវត្ស','Salary'),officerId:F('officerId','អត្តលេខមន្ត្រីរាជការ','Government officer ID')};
+ startDate:F('startDate','ថ្ងៃចូលបម្រើការងារ','Start date','date'),specialty:F('specialty','មុខជំនាញ','Specialty'),position:F('position','តួនាទី','Position'),salary:F('salary','ប្រាក់បៀវត្ស','Salary'),officerId:F('officerId','អត្តលេខមន្ត្រីរាជការ','Government officer ID'),
+ ref:F('ref','យោង','Reference','text',0,0,1),nominees:F('nominees','សូមឧទ្ទេសនាម (ម្នាក់មួយបន្ទាត់)','Nominated staff (one person per line)','area',0,0,1),purpose:F('purpose','ដើម្បី','Purpose','area',0,0,1),when:F('when','កាលបរិច្ឆេទ','Date and time','text',0,0,1),where:F('where','ទីកន្លែង','Place','text',0,0,1)};
 O.titleFr=[['Docteur','Docteur','Docteur (Dr)'],['Monsieur','Monsieur','Monsieur (Mr)'],['Madame','Madame','Madame (Mrs)'],['Mademoiselle','Mademoiselle','Mademoiselle (Miss)']];
 /* French words for the French certificate: one text, or [for a man, for a woman]. */
 const FR={gender:{M:'Masculin',F:'Féminin'},
 position:{director:['Directeur de l’hôpital','Directrice de l’hôpital'],deputy:['Directeur adjoint','Directrice adjointe'],head:'Chef de service',vicehead:['Chef de service adjoint','Chef de service adjointe'],specialist:'Médecin spécialiste',doctor:'Médecin',medassist:['Assistant médical','Assistante médicale'],nurse:['Infirmier','Infirmière'],midwife:'Sage-femme',nursemidwife:['Infirmier et sage-femme','Infirmière et sage-femme'],pharmacist:['Pharmacien','Pharmacienne'],labtech:['Technicien de laboratoire','Technicienne de laboratoire'],radiographer:['Manipulateur en radiologie','Manipulatrice en radiologie'],radiotherapist:['Manipulateur en radiothérapie','Manipulatrice en radiothérapie'],physicist:['Physicien médical','Physicienne médicale'],dentist:['Chirurgien-dentiste','Chirurgienne-dentiste'],physio:'Kinésithérapeute',adminstaff:['Agent administratif','Agente administrative'],accountant:'Comptable',it:['Informaticien','Informaticienne'],driver:['Chauffeur','Chauffeuse'],cleaner:['Agent d’entretien','Agente d’entretien'],security:['Agent de sécurité','Agente de sécurité']},
 specialty:{gastro:'Gastro-entérologie et hépatologie',oncology:'Oncologie',surgery:'Chirurgie générale',urology:'Chirurgie générale et urologique',anesthesia:'Anesthésie, réanimation et urgences',thoracic:'Chirurgie abdominale et thoracique',obgyn:'Gynécologie-obstétrique',radiology:'Radiologie et imagerie médicale',digestive:'Chirurgie générale et digestive',cardiology:'Cardiologie',internal:'Médecine interne',endocrine:'Diabétologie et endocrinologie',pathology:'Anatomie pathologique',pulmonology:'Pneumologie'}};
 FR.profession=FR.position;
-/* The forms the office uses. en: printed in Latin letters; fr: in French. The Word layout of each is in lib/letter-docx.js. */
+/* The forms the office uses. en: printed in Latin letters; fr: in French; nom: names staff for a task, so it has no expiry. The Word layout of each is in lib/letter-docx.js. */
 const LETTERS={
 certificate:{l:['វិញ្ញាបនបត្ររដ្ឋបាល','Administrative certificate (Khmer)'],d:['បញ្ជាក់ថាជាមន្ត្រីបម្រើការងារ ចាប់ពីថ្ងៃចូលធ្វើការ','Confirms the person works here, with the start date'],code:'វប.មហម',f:['name','gender','dob','nationality','pob','address','specialty','position','startDate']},
 confirmation:{l:['លិខិតបញ្ជាក់','Confirmation letter with salary (Khmer)'],d:['មានរូបថត ថ្ងៃចូលបម្រើការងារ និងប្រាក់បៀវត្ស','With photo, start date and salary'],code:'លបជ.មហម',photo:1,f:['name','gender','dob','nationality','pob','address','startDate','specialty','position','salary']},
 english:{l:['វិញ្ញាបនបត្ររដ្ឋបាល (អង់គ្លេស)','Certification of Administration (English)'],d:['ជាភាសាអង់គ្លេស មានរូបថត','In English, with photo'],code:'CA.LMH',photo:1,en:1,f:['name','gender','dob','nationality','pob','address','specialty','officerId','position']},
-french:{l:['វិញ្ញាបនបត្ររដ្ឋបាល (បារាំង)','Certificat d’administration (French)'],d:['ជាភាសាបារាំង មានរូបថត','In French, with photo'],code:'CA.LMH',photo:1,en:1,fr:1,f:['name','gender','dob','nationality','pob','address','specialty','position']}};
+french:{l:['វិញ្ញាបនបត្ររដ្ឋបាល (បារាំង)','Certificat d’administration (French)'],d:['ជាភាសាបារាំង មានរូបថត','In French, with photo'],code:'CA.LMH',photo:1,en:1,fr:1,f:['name','gender','dob','nationality','pob','address','specialty','position']},
+nomination:{l:['លិខិតឧទ្ទេសនាម','Nomination letter (Khmer)'],d:['ឧទ្ទេសនាមបុគ្គលិកម្នាក់ ឬច្រើននាក់ ឱ្យបំពេញការងារ','Names one or more staff members for a task'],code:'ឧទន.មហម',nom:1,f:['ref','nominees','purpose','when','where']}};
+/* What is typed for one nomination letter only; it stays when the staff member is changed. */
+const NOM_KEEP=['ref','purpose','when','where'];
+const nomLine=r=>{const p=findOpt('position',r.position);return `${r.gender==='F'?'លោកស្រី':'លោក'} ${((r.lastKh||'')+' '+(r.firstKh||'')).trim()}${p?' ជា'+p[1]:''}`};
+const moreTxt=x=>x.more?` និង${khN(x.more)}នាក់ទៀត`:'';
 const PROV={'ភ្នំពេញ':'Phnom Penh','បន្ទាយមានជ័យ':'Banteay Meanchey','បាត់ដំបង':'Battambang','កំពង់ចាម':'Kampong Cham','កំពង់ឆ្នាំង':'Kampong Chhnang','កំពង់ស្ពឺ':'Kampong Speu','កំពង់ធំ':'Kampong Thom','កំពត':'Kampot','កណ្តាល':'Kandal','កណ្ដាល':'Kandal','កោះកុង':'Koh Kong','ក្រចេះ':'Kratie','មណ្ឌលគិរី':'Mondulkiri','ព្រះវិហារ':'Preah Vihear','ព្រៃវែង':'Prey Veng','ពោធិ៍សាត់':'Pursat','រតនគិរី':'Ratanakiri','សៀមរាប':'Siem Reap','ព្រះសីហនុ':'Preah Sihanouk','ស្ទឹងត្រែង':'Stung Treng','ស្វាយរៀង':'Svay Rieng','តាកែវ':'Takeo','ឧត្តរមានជ័យ':'Oddar Meanchey','កែប':'Kep','ប៉ៃលិន':'Pailin','ត្បូងឃ្មុំ':'Tboung Khmum'};
 const office={list:[],taken:[],form:null,text:'',kind:''};
 const hasPhoto=r=>!!(r.photo||r.hasPhoto);
@@ -689,6 +696,7 @@ function letterData(r,kind){
     pob:en?(PROV[(r.pobProvince||'').replace(/^(រាជធានី|ខេត្ត)/,'').trim()]||latin(r.pobProvince)||latin(r.pob)):placeKh(r,'pob'),address:en?latin(r.address):placeKh(r,'addr'),
     startDate:r.startDate||'',specialty:o('specialty',r.specialty)||(fr?'':en?latin(r.techLevel):r.techLevel)||o('profession',r.profession||own)||'',position:o('position',r.position),salary:'',officerId:r.civilId||'',lunarDay:'',lunarMonth:'',era:''};
   // what the record does not hold (for example the address in English) comes from this person's last letter of the same kind; never the salary
+  if(LETTERS[kind].nom)return Object.assign(d,{ref:'',nominees:nomLine(r),purpose:'',when:'',where:''});
   const last=office.list.find(x=>x.kind===kind&&x.staffId===r.id);
   if(last)for(const k of LETTERS[kind].f)if(!d[k]&&k!=='salary')d[k]=last.data[k]||'';
   return d;
@@ -704,10 +712,12 @@ async function officeView(){
 }
 function letterTable(){
   const s=office.text.trim().toLowerCase(),day=nowDay();
-  const rs=office.list.filter(x=>(!office.kind||x.kind===office.kind)&&(!s||[x.staffName,x.staffNo,x.data.name,letterNo(x),String(x.seq||'')].some(v=>String(v||'').toLowerCase().includes(s))));
-  $('#ltTbl').innerHTML=rs.length?`<table class="stack"><thead><tr>${[['លេខ','No.'],['លិខិត','Letter'],['បុគ្គលិក','Staff member'],['ថ្ងៃចុះហត្ថលេខា','Signing date'],['សុពលភាពដល់','Valid until'],['ចេញដោយ','Made by'],['','']].map(h=>`<th>${esc(T(h))}</th>`).join('')}</tr></thead><tbody>${rs.slice(0,200).map(x=>{const end=x.signDate?plus3(x.signDate):'';return `<tr><td style="white-space:nowrap"><b>${esc(letterNo(x))}</b></td><td>${esc(T(LETTERS[x.kind].l))}</td><td>${esc(x.staffName)}<br><small style="color:var(--mute)">${esc(x.staffNo)}</small></td><td>${esc(fmtD(x.signDate)||T(['មិនទាន់ដាក់','Not set']))}</td><td>${end?`${esc(fmtD(end))} <span class="badge ${end<day?'b-draft':'b-full'}">${esc(end<day?T(['ផុតសុពលភាព','Expired']):T(['មានសុពលភាព','Valid']))}</span>`:''}</td><td>${esc(x.by)}</td><td style="white-space:nowrap"><button type="button" class="sm" data-ltword="${x.id}">Word</button> <button type="button" class="sm ghost" data-ltedit="${x.id}">${esc(T(['កែ','Edit']))}</button>${can('admin')?` <button type="button" class="sm ghost" data-ltdel="${x.id}">${esc(T(['លុប','Delete']))}</button>`:''}</td></tr>`}).join('')}</tbody></table>${rs.length>200?`<p class="sub">${esc(T(['បង្ហាញ ២០០ ចុងក្រោយ។ សូមស្វែងរកដើម្បីរកលិខិតចាស់។','Showing the latest 200. Search to find older letters.']))}</p>`:''}`:`<p class="empty">${esc(office.list.length?T(['រកមិនឃើញ','No letters match']):T(['មិនទាន់មានលិខិតទេ','No letters yet']))}</p>`;
+  const rs=office.list.filter(x=>(!office.kind||x.kind===office.kind)&&(!s||[x.staffName,x.staffNo,x.data.name,x.data.nominees,letterNo(x),String(x.seq||'')].some(v=>String(v||'').toLowerCase().includes(s))));
+  $('#ltTbl').innerHTML=rs.length?`<table class="stack"><thead><tr>${[['លេខ','No.'],['លិខិត','Letter'],['បុគ្គលិក','Staff member'],['ថ្ងៃចុះហត្ថលេខា','Signing date'],['សុពលភាពដល់','Valid until'],['ចេញដោយ','Made by'],['','']].map(h=>`<th>${esc(T(h))}</th>`).join('')}</tr></thead><tbody>${rs.slice(0,200).map(x=>{const end=x.signDate&&!LETTERS[x.kind].nom?plus3(x.signDate):'';return `<tr><td style="white-space:nowrap"><b>${esc(letterNo(x))}</b></td><td>${esc(T(LETTERS[x.kind].l))}</td><td>${esc(x.staffName+moreTxt(x))}<br><small style="color:var(--mute)">${esc(x.staffNo)}</small></td><td>${esc(fmtD(x.signDate)||T(['មិនទាន់ដាក់','Not set']))}</td><td>${end?`${esc(fmtD(end))} <span class="badge ${end<day?'b-draft':'b-full'}">${esc(end<day?T(['ផុតសុពលភាព','Expired']):T(['មានសុពលភាព','Valid']))}</span>`:''}</td><td>${esc(x.by)}</td><td style="white-space:nowrap"><button type="button" class="sm" data-ltword="${x.id}">Word</button> <button type="button" class="sm ghost" data-ltedit="${x.id}">${esc(T(['កែ','Edit']))}</button>${can('admin')?` <button type="button" class="sm ghost" data-ltdel="${x.id}">${esc(T(['លុប','Delete']))}</button>`:''}</td></tr>`}).join('')}</tbody></table>${rs.length>200?`<p class="sub">${esc(T(['បង្ហាញ ២០០ ចុងក្រោយ។ សូមស្វែងរកដើម្បីរកលិខិតចាស់។','Showing the latest 200. Search to find older letters.']))}</p>`:''}`:`<p class="empty">${esc(office.list.length?T(['រកមិនឃើញ','No letters match']):T(['មិនទាន់មានលិខិតទេ','No letters yet']))}</p>`;
 }
 const staffLabel=r=>[r.staffNo,nameOf(r),nameEn(r)].filter(Boolean).join(' · ');
+/** The staff member whose label or staff number was typed. */
+const staffFrom=t=>[...staff.values()].find(x=>staffLabel(x)===t)||[...staff.values()].find(x=>x.staffNo.toLowerCase()===t.toLowerCase());
 /** Opens the form for a new letter. */
 function letterStart(kind,staffId){
   const day=nowDay(),year=+day.slice(0,4),r=staff.get(staffId);
@@ -716,7 +726,7 @@ function letterStart(kind,staffId){
 }
 function letterForm(){
   const f=office.form,K=LETTERS[f.kind],r=staff.get(f.staffId),d=f.data;
-  const warn=!r?'':[r.approval!=='approved'&&T(['កំណត់ត្រាបុគ្គលិកនេះមិនទាន់បានអនុម័តទេ។ សូមពិនិត្យព័ត៌មានឱ្យបានត្រឹមត្រូវ។','This staff record is not approved yet. Check the details carefully.']),!(r.working??isActive(r))&&T(['បុគ្គលិកនេះលែងបម្រើការងារ (ឈប់ ផ្ទេរ ឬចូលនិវត្តន៍) ប៉ុន្តែលិខិតនេះបញ្ជាក់ថាកំពុងបម្រើការងារ។','This person is marked as not working now, but the letter says they are.'])].filter(Boolean);
+  const warn=!r?'':[r.approval!=='approved'&&T(['កំណត់ត្រាបុគ្គលិកនេះមិនទាន់បានអនុម័តទេ។ សូមពិនិត្យព័ត៌មានឱ្យបានត្រឹមត្រូវ។','This staff record is not approved yet. Check the details carefully.']),!(r.working??isActive(r))&&T(K.nom?['បុគ្គលិកនេះលែងបម្រើការងារ (ឈប់ ផ្ទេរ ឬចូលនិវត្តន៍)។','This person is marked as not working now.']:['បុគ្គលិកនេះលែងបម្រើការងារ (ឈប់ ផ្ទេរ ឬចូលនិវត្តន៍) ប៉ុន្តែលិខិតនេះបញ្ជាក់ថាកំពុងបម្រើការងារ។','This person is marked as not working now, but the letter says they are.'])].filter(Boolean);
   $('#main').innerHTML=`<div class="top"><div><h1>${esc(T(K.l))}</h1><p class="sub">${esc(f.id?T(['កែលិខិត ','Edit letter '])+letterNo(f):T(['លិខិតថ្មី','New letter']))}</p></div><div style="display:flex;gap:8px"><button class="menu-btn ghost" data-act="menu">☰</button><button type="button" class="ghost" data-act="ltback">‹ ${esc(T(['ត្រឡប់','Back']))}</button></div></div>
   <div class="card" id="offBody"><div class="fields">
    <div class="w"><label for="ltStaff">${esc(T(['បុគ្គលិក (វាយឈ្មោះ ឬលេខបុគ្គលិក រួចជ្រើស)','Staff member (type a name or staff no., then choose)']))} <b>*</b></label><input id="ltStaff" list="ltStaffL" autocomplete="off" value="${esc(r?staffLabel(r):'')}"><datalist id="ltStaffL">${[...staff.values()].map(x=>`<option value="${esc(staffLabel(x))}"></option>`).join('')}</datalist></div></div>
@@ -727,7 +737,8 @@ function letterForm(){
    ${K.en?'':`${input(F('lunarDay','ថ្ងៃតាមចន្ទគតិ (ឧ. ពុធ ១៣កើត)','Lunar day (e.g. ពុធ ១៣កើត)'),d.lunarDay)}${input(F('lunarMonth','ខែតាមចន្ទគតិ (ឧ. មិគសិរ)','Lunar month (e.g. មិគសិរ)'),d.lunarMonth)}${input(F('era','ឆ្នាំខ្មែរ','Khmer year'),d.era)}`}</div>
    <p class="sub" id="ltEra" style="color:var(--acc)"${!K.en&&eraUnsure(f.signDate)?'':' hidden'}>⚠ ${esc(T(['ឆ្នាំខ្មែរ និង ព.ស. ប្តូរនៅខែមេសា-ឧសភា។ សូមពិនិត្យឆ្នាំខ្មែរមុនបោះពុម្ព។','The Khmer year and B.E. change in April and May. Check the Khmer year before printing.']))}</p>
    <h2 style="margin-top:22px">${esc(T(['ព័ត៌មានលើលិខិត','Details on the letter']))}</h2><p class="sub" style="margin:0 0 12px">${esc(T(['បំពេញពីកំណត់ត្រាបុគ្គលិក។ ការកែនៅទីនេះប្តូរតែលិខិតនេះប៉ុណ្ណោះ។','Filled from the staff record. Changes here affect only this letter.']))}</p>
-   <div class="fields">${input(F('title','ងារ','Title','sel',K.fr?'titleFr':K.en?'titleEn':'titleKh'),d.title)}${K.f.map(k=>input(LF[k],d[k])).join('')}</div>
+   ${K.nom?`<div class="fields" style="margin-bottom:14px"><div class="w"><label for="ltAdd">${esc(T(['បន្ថែមបុគ្គលិកម្នាក់ទៀត (វាយឈ្មោះ រួចជ្រើស)','Add another staff member (type a name, then choose)']))}</label><input id="ltAdd" list="ltStaffL" autocomplete="off"></div></div>`:''}
+   <div class="fields">${K.nom?'':input(F('title','ងារ','Title','sel',K.fr?'titleFr':K.en?'titleEn':'titleKh'),d.title)}${K.f.map(k=>input(LF[k],d[k])).join('')}</div>
    ${K.photo?`<label style="display:flex;gap:10px;align-items:center;margin-top:16px;font-size:15px;color:var(--ink)"><input type="checkbox" id="ltPhoto" style="width:20px;min-height:20px;flex:none"${f.withPhoto?' checked':''}${r&&hasPhoto(r)?'':' disabled'}> ${esc(r&&hasPhoto(r)?T(['បោះពុម្ពរូបថតពីកំណត់ត្រា (បើមិនធីក ទុកប្រអប់ទទេសម្រាប់បិទរូបថត)','Print the photo from the record (untick to leave the box empty for a glued photo)']):T(['គ្មានរូបថតក្នុងកំណត់ត្រា ប្រអប់នឹងទុកទទេ','No photo in the record, so the box stays empty']))}</label>`:''}
    <p class="sub" id="ltMiss" style="margin-top:14px"></p>
    <div class="bar2"><button type="button" class="pri" data-act="ltsave">${esc(T(['រក្សាទុក និងទាញយក Word','Save and download Word']))}</button></div>`:`<p class="empty">${esc(T(['ជ្រើសបុគ្គលិក ដើម្បីបំពេញលិខិត','Choose a staff member to fill in the letter']))}</p>`}</div>`;
@@ -772,7 +783,7 @@ const seq3=n=>String(n).padStart(3,'0');
 const regNo=x=>`${khN(seq3(x.seq))}/${khN(String(x.year).slice(-2))}${x.type}.មហម`;
 /** Letters of the year, with the certificates and confirmation letters made on the Administration Office page. */
 function regRows(){
-  const j=reg.data,iss=j.issued.map(x=>({...x,subject:LETTERS[x.kind].l[0]+' '+x.name,recipient:'',copies:1,auto:1}));
+  const j=reg.data,iss=j.issued.map(x=>({...x,subject:LETTERS[x.kind].l[0]+' '+x.name+moreTxt(x),recipient:'',copies:1,auto:1}));
   const day=x=>x.date||x.made,s=reg.text.trim().toLowerCase();
   return [...j.letters,...iss].filter(x=>(!reg.month||+day(x).slice(5,7)===reg.month)&&(!reg.type||x.type===reg.type)&&(!s||[regNo(x),seq3(x.seq),x.subject,x.recipient].some(v=>v.toLowerCase().includes(s))))
     .sort((a,b)=>day(a).localeCompare(day(b))||OUT_TYPES.indexOf(a.type)-OUT_TYPES.indexOf(b.type)||a.seq-b.seq);
@@ -1056,12 +1067,22 @@ document.addEventListener('change',async e=>{
   if(e.target.id==='rfType'||e.target.id==='rfDate')return regRenumber();
   if(e.target.id==='ltKind'){office.kind=e.target.value;letterTable();return}
   if(e.target.id==='ltStaff'){
-    const x=[...staff.values()].find(x=>staffLabel(x)===e.target.value.trim())||[...staff.values()].find(x=>x.staffNo.toLowerCase()===e.target.value.trim().toLowerCase());
+    const x=staffFrom(e.target.value.trim());
     if(!x){toast(T(['សូមជ្រើសបុគ្គលិកពីបញ្ជី','Choose a staff member from the list']));return}
     const f=office.form;if(!f||f.staffId===x.id)return;
-    letterCollect();const o=f.data;f.staffId=x.id;f.data=letterData(x,f.kind);f.withPhoto=!!(LETTERS[f.kind].photo&&hasPhoto(x));
+    letterCollect();const o=f.data,prev=staff.get(f.staffId);f.staffId=x.id;f.data=letterData(x,f.kind);f.withPhoto=!!(LETTERS[f.kind].photo&&hasPhoto(x));
     if(!LETTERS[f.kind].en)Object.assign(f.data,{era:o?.era||eraOf(f.signDate),lunarDay:o?.lunarDay||'',lunarMonth:o?.lunarMonth||''});
+    if(LETTERS[f.kind].nom&&o){   // the new person takes the place of the one chosen before
+      NOM_KEEP.forEach(k=>{f.data[k]=o[k]||''});
+      const was=prev?nomLine(prev):'',now=nomLine(x);
+      f.data.nominees=[now,...(o.nominees||'').split('\n').map(l=>l.trim()).filter(l=>l&&l!==was&&l!==now)].join('\n')}
     letterForm();return}
+  if(e.target.id==='ltAdd'){
+    const t=e.target.value.trim();if(!t)return;
+    const x=staffFrom(t);if(!x){toast(T(['សូមជ្រើសបុគ្គលិកពីបញ្ជី','Choose a staff member from the list']));return}
+    const box=$('#f_nominees'),line=nomLine(x),ls=box.value.split('\n').map(l=>l.trim()).filter(Boolean);
+    e.target.value='';if(ls.includes(line)){toast(T(['ឈ្មោះនេះមានរួចហើយ','This person is already on the letter']));return}
+    box.value=[...ls,line].join('\n');letterMiss();return}
   if(e.target.id==='ltSign'){
     const f=office.form,was=f.signDate,y=+(e.target.value||nowDay()).slice(0,4),en=LETTERS[f.kind].en;letterCollect();
     if(!en&&f.data.era===eraOf(was))f.data.era=eraOf(f.signDate);

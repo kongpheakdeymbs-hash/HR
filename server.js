@@ -313,11 +313,13 @@ api.post('/checklist-docx', need(...HR_VIEW), h(async (req, res) => {
 // They can hold a salary, so only admin, HR and the Administration Office may see them.
 /** How many people a nomination letter names after the first one (one line each). */
 const moreNames = data => Math.max(0, String(data.nominees || '').split('\n').filter(x => x.trim()).length - 1);
-const letterRow = r => ({ id: r.id, kind: r.kind, year: r.year, seq: r.seq, staffId: r.staff_id, staffNo: r.staff_no || '', staffName: r.staff_name,
+const letterRow = r => ({ id: r.id, kind: r.kind, year: r.year, seq: r.seq, seq2: r.seq2, staffId: r.staff_id, staffNo: r.staff_no || '', staffName: r.staff_name,
   signDate: r.sign_date || '', withPhoto: !!r.with_photo, data: JSON.parse(r.data), more: moreNames(JSON.parse(r.data)), by: r.by_name || '', createdAt: ms(r.created_at) });
 // Register of outgoing letters: the letter types, and those whose numbers are also given out on the Administration Office page
 const OUT_TYPES = ['ដអ','បគក','បថគ','បបក','របក','លផព','លថគ','លធដ','លបជ','លស','លអជ','វប','វវ','សសរ','សជណ','ឧទន'];
-const OUT_KIND = { 'វប': 'certificate', 'លបជ': 'confirmation', 'ឧទន': 'nomination' }, OUT_MAX = 1000;
+const OUT_KIND = { 'វប': 'certificate', 'លបជ': 'confirmation', 'ឧទន': 'nomination', 'លធដ': 'travel', 'បបក': 'mission' }, OUT_MAX = 1000;
+// A mission order is the second page of a travel letter, so its number is in seq2 of that letter.
+const numberAt = kind => kind === 'mission' ? ['travel', 'seq2'] : [kind, 'seq'];
 const LETTER_SQL = "SELECT l.*, COALESCE(NULLIF(u.full_name,''), u.username) AS by_name FROM letters l LEFT JOIN users u ON u.id=l.created_by";
 // The only staff details an Administration Office account gets: what is printed on the letters.
 const LETTER_STAFF = ['staffNo','lastKh','firstKh','lastEn','firstEn','gender','dob','nationality','civilId','position','profession','specialty','techLevel','startDate',
@@ -335,15 +337,17 @@ api.get('/letter_staff', need(...LETTER_ROLES), h(async (req, res) => {
 api.get('/letters', need(...LETTER_ROLES), h(async (req, res) => {
   const [rows] = await pool.query(LETTER_SQL + ' ORDER BY l.id DESC');
   const [out] = await pool.query('SELECT type, year, seq FROM outgoing_letters WHERE type IN (?)', [Object.keys(OUT_KIND)]);
-  res.json({ letters: rows.map(letterRow), taken: out.map(x => ({ kind: OUT_KIND[x.type], year: x.year, seq: x.seq })) });
+  res.json({ letters: rows.map(letterRow), taken: out.filter(x => OUT_KIND[x.type] !== 'mission').map(x => ({ kind: OUT_KIND[x.type], year: x.year, seq: x.seq })),
+    taken2: out.filter(x => OUT_KIND[x.type] === 'mission').map(x => ({ year: x.year, seq2: x.seq })) });
 }));
 
 api.post('/letter_save', need(...LETTER_ROLES), h(async (req, res) => {
   const b = req.body || {}, id = +b.id || 0;
   if (!Object.hasOwn(LETTER_KINDS, String(b.kind))) fail(400, 'Unknown letter');
-  const year = +b.year, seq = b.seq === '' || b.seq == null ? null : +b.seq;
+  const num = v => v === '' || v == null ? null : +v;
+  const year = +b.year, seq = num(b.seq), seq2 = LETTER_KINDS[b.kind].second ? num(b.seq2) : null;
   if (!Number.isInteger(year) || year < 2000 || year > 2100) fail(400, 'Enter the year as 4 digits');
-  if (seq !== null && (!Number.isInteger(seq) || seq < 1 || seq > 999999)) fail(400, 'The letter number must be a whole number');
+  for (const n of [seq, seq2]) if (n !== null && (!Number.isInteger(n) || n < 1 || n > 999999)) fail(400, 'The letter number must be a whole number');
   const signDate = val(b.signDate, 'date');
   const [[st]] = await pool.query('SELECT id, staff_no, last_kh, first_kh FROM staff WHERE id=?', [String(b.staffId || '')]);
   let old = null;
@@ -354,6 +358,11 @@ api.post('/letter_save', need(...LETTER_ROLES), h(async (req, res) => {
     const [[used]] = await pool.query('SELECT id FROM outgoing_letters WHERE type=? AND year=? AND seq=?', [outType, year, seq]);
     if (used) fail(409, `Number ${seq} is already used in the outgoing letter register for ${year}`);
   }
+  if (seq2 !== null && !(old && old.kind === b.kind && old.year === year && old.seq2 === seq2)) {
+    const [[a]] = await pool.query('SELECT id FROM outgoing_letters WHERE type=? AND year=? AND seq=?', ['បបក', year, seq2]);
+    const [[l]] = await pool.query('SELECT id FROM letters WHERE kind=? AND year=? AND seq2=? AND id<>?', [b.kind, year, seq2, id]);
+    if (a || l) fail(409, `Mission order number ${seq2} is already used in ${year}`);
+  }
   // the English and French certificates carry the same code (CA.LMH), so they share one series of numbers
   const shared = Object.keys(LETTER_KINDS).filter(k => k !== b.kind && LETTER_KINDS[k].code === LETTER_KINDS[b.kind].code);
   if (shared.length && seq !== null) {
@@ -361,8 +370,8 @@ api.post('/letter_save', need(...LETTER_ROLES), h(async (req, res) => {
     if (used) fail(409, `Number ${seq} is already used on another ${LETTER_KINDS[b.kind].code} letter in ${year}`);
   }
   const src = b.data && typeof b.data === 'object' ? b.data : {};
-  const data = Object.fromEntries(LETTER_FIELDS.map(k => [k, typeof src[k] === 'string' ? src[k].trim().slice(0, ['nominees', 'purpose'].includes(k) ? 3000 : 400) : '']));
-  const row = { kind: b.kind, year, seq, staff_id: st ? st.id : old.staff_id, staff_no: st ? st.staff_no : old.staff_no,
+  const data = Object.fromEntries(LETTER_FIELDS.map(k => [k, typeof src[k] === 'string' ? src[k].trim().slice(0, ['nominees', 'purpose', 'duty', 'ref', 'copies'].includes(k) ? 3000 : 400) : '']));
+  const row = { kind: b.kind, year, seq, seq2, staff_id: st ? st.id : old.staff_id, staff_no: st ? st.staff_no : old.staff_no,
     staff_name: st ? `${st.last_kh} ${st.first_kh}` : old.staff_name, sign_date: signDate, with_photo: b.withPhoto ? 1 : 0, data: JSON.stringify(data) };
   let out = id;
   try {
@@ -391,10 +400,10 @@ const outSeq = n => { n = +n; if (!Number.isInteger(n) || n < 1 || n > OUT_MAX) 
 api.get('/outgoing', need(...LETTER_ROLES), h(async (req, res) => {
   const year = outYear(req.query.year);
   const [rows] = await pool.query("SELECT o.*, COALESCE(NULLIF(u.full_name,''), u.username) AS by_name FROM outgoing_letters o LEFT JOIN users u ON u.id=o.created_by WHERE o.year=? ORDER BY o.letter_date, o.type, o.seq", [year]);
-  const [issued] = await pool.query(LETTER_SQL + ' WHERE l.year=? AND l.kind IN (?) AND l.seq IS NOT NULL', [year, Object.values(OUT_KIND)]);
+  const [issued] = await pool.query(LETTER_SQL + ' WHERE l.year=? AND l.kind IN (?)', [year, Object.values(OUT_KIND)]);
   const [to] = await pool.query("SELECT recipient FROM outgoing_letters WHERE recipient<>'' GROUP BY recipient ORDER BY MAX(id) DESC LIMIT 200");
   res.json({ year, letters: rows.filter(r => !r.reserved).map(outRow), reserved: rows.filter(r => r.reserved).map(r => ({ type: r.type, seq: r.seq })),
-    issued: issued.map(r => ({ type: Object.keys(OUT_KIND).find(t => OUT_KIND[t] === r.kind), kind: r.kind, year, seq: r.seq, date: r.sign_date || '', made: String(r.created_at).slice(0, 10), name: r.staff_name, more: moreNames(JSON.parse(r.data)), by: r.by_name || '' })),
+    issued: Object.entries(OUT_KIND).flatMap(([type, k]) => issued.filter(r => r.kind === numberAt(k)[0] && r[numberAt(k)[1]]).map(r => ({ type, kind: k, year, seq: r[numberAt(k)[1]], date: r.sign_date || '', made: String(r.created_at).slice(0, 10), name: r.staff_name, more: moreNames(JSON.parse(r.data)), by: r.by_name || '' }))),
     recipients: to.map(x => x.recipient) });
 }));
 
@@ -408,7 +417,7 @@ api.post('/outgoing_save', need(...LETTER_ROLES), h(async (req, res) => {
   if (id) { [[old]] = await pool.query('SELECT * FROM outgoing_letters WHERE id=? AND reserved=0', [id]); if (!old) fail(404, 'Not found'); }
   const used = () => fail(409, `Number ${outNo(type, year, seq)} is already used. Choose another number.`);
   if (OUT_KIND[type] && !(old && old.type === type && old.year === year && old.seq === seq)) {
-    const [[l]] = await pool.query('SELECT id FROM letters WHERE kind=? AND year=? AND seq=?', [OUT_KIND[type], year, seq]);
+    const [[l]] = await pool.query(`SELECT id FROM letters WHERE kind=? AND year=? AND ${numberAt(OUT_KIND[type])[1]}=?`, [numberAt(OUT_KIND[type])[0], year, seq]);
     if (l) used();
   }
   const row = { type, year, seq, letter_date: date, subject, recipient: String(b.recipient || '').trim().slice(0, 255), copies };
@@ -520,7 +529,7 @@ api.get('/letter-docx', need(...LETTER_ROLES), h(async (req, res) => {
     const [[r]] = await pool.query('SELECT * FROM letters WHERE id=?', [+req.query.id || 0]);
     if (!r) fail(404, 'Not found');
     const [[st]] = r.with_photo ? await pool.query('SELECT photo FROM staff WHERE id=?', [r.staff_id]) : [[]];
-    d = { kind: r.kind, number: r.seq ?? '', year: r.year, signDate: r.sign_date, data: JSON.parse(r.data), photo: st && st.photo };
+    d = { kind: r.kind, number: r.seq ?? '', number2: r.seq2 ?? '', year: r.year, signDate: r.sign_date, data: JSON.parse(r.data), photo: st && st.photo };
     name = [LETTER_KINDS[r.kind].file, r.seq ? `${String(r.seq).padStart(3, '0')}-${r.year}` : r.year, r.staff_name].join('-');
   } else {
     const kind = String(req.query.kind);

@@ -135,10 +135,11 @@ CREATE TABLE IF NOT EXISTS app_settings (
 ) DEFAULT CHARSET=utf8mb4;
 
 -- Letters issued by the Administration Office (certificates and confirmation letters), with their numbers.
+-- seq2 is the number of the second letter in the same file (the mission order that goes with a travel letter).
 -- A letter keeps its own copy of what was printed and stays on the list if the staff record is deleted.
 CREATE TABLE IF NOT EXISTS letters (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  kind VARCHAR(20) NOT NULL, year SMALLINT NOT NULL, seq INT NULL,
+  kind VARCHAR(20) NOT NULL, year SMALLINT NOT NULL, seq INT NULL, seq2 INT NULL,
   staff_id VARCHAR(20) NULL, staff_no VARCHAR(30) NULL, staff_name VARCHAR(170) NOT NULL DEFAULT '',
   sign_date DATE NULL, with_photo TINYINT(1) NOT NULL DEFAULT 0, data TEXT NOT NULL,
   created_by INT NULL,

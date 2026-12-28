@@ -352,6 +352,12 @@ api.post('/letter_save', need(...LETTER_ROLES), h(async (req, res) => {
     const [[used]] = await pool.query('SELECT id FROM outgoing_letters WHERE type=? AND year=? AND seq=?', [outType, year, seq]);
     if (used) fail(409, `Number ${seq} is already used in the outgoing letter register for ${year}`);
   }
+  // the English and French certificates carry the same code (CA.LMH), so they share one series of numbers
+  const shared = Object.keys(LETTER_KINDS).filter(k => k !== b.kind && LETTER_KINDS[k].code === LETTER_KINDS[b.kind].code);
+  if (shared.length && seq !== null) {
+    const [[used]] = await pool.query('SELECT id FROM letters WHERE kind IN (?) AND year=? AND seq=? AND id<>?', [shared, year, seq, id]);
+    if (used) fail(409, `Number ${seq} is already used on another ${LETTER_KINDS[b.kind].code} letter in ${year}`);
+  }
   const src = b.data && typeof b.data === 'object' ? b.data : {};
   const data = Object.fromEntries(LETTER_FIELDS.map(k => [k, typeof src[k] === 'string' ? src[k].trim().slice(0, 400) : '']));
   const row = { kind: b.kind, year, seq, staff_id: st ? st.id : old.staff_id, staff_no: st ? st.staff_no : old.staff_no,

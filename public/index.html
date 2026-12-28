@@ -645,11 +645,18 @@ O.titleKh=[['លោក','លោក','លោក (Mr)'],['លោកស្រី','
 O.titleEn=[['Mr','Mr','Mr'],['Mrs','Mrs','Mrs'],['Ms','Ms','Ms'],['Dr','Dr','Dr']];
 const LF={name:F('name','ឈ្មោះ','Name'),gender:F('gender','ភេទ','Sex'),dob:F('dob','ថ្ងៃខែឆ្នាំកំណើត','Date of birth','date'),nationality:F('nationality','សញ្ជាតិ','Nationality'),pob:F('pob','ទីកន្លែងកំណើត','Place of birth','text',0,0,1),address:F('address','ទីលំនៅបច្ចុប្បន្ន','Present address','text',0,0,1),
  startDate:F('startDate','ថ្ងៃចូលបម្រើការងារ','Start date','date'),specialty:F('specialty','មុខជំនាញ','Specialty'),position:F('position','តួនាទី','Position'),salary:F('salary','ប្រាក់បៀវត្ស','Salary'),officerId:F('officerId','អត្តលេខមន្ត្រីរាជការ','Government officer ID')};
-/* The three forms the office uses. The Word layout of each is in lib/letter-docx.js. */
+O.titleFr=[['Docteur','Docteur','Docteur (Dr)'],['Monsieur','Monsieur','Monsieur (Mr)'],['Madame','Madame','Madame (Mrs)'],['Mademoiselle','Mademoiselle','Mademoiselle (Miss)']];
+/* French words for the French certificate: one text, or [for a man, for a woman]. */
+const FR={gender:{M:'Masculin',F:'Féminin'},
+position:{director:['Directeur de l’hôpital','Directrice de l’hôpital'],deputy:['Directeur adjoint','Directrice adjointe'],head:'Chef de service',vicehead:['Chef de service adjoint','Chef de service adjointe'],specialist:'Médecin spécialiste',doctor:'Médecin',medassist:['Assistant médical','Assistante médicale'],nurse:['Infirmier','Infirmière'],midwife:'Sage-femme',nursemidwife:['Infirmier et sage-femme','Infirmière et sage-femme'],pharmacist:['Pharmacien','Pharmacienne'],labtech:['Technicien de laboratoire','Technicienne de laboratoire'],radiographer:['Manipulateur en radiologie','Manipulatrice en radiologie'],radiotherapist:['Manipulateur en radiothérapie','Manipulatrice en radiothérapie'],physicist:['Physicien médical','Physicienne médicale'],dentist:['Chirurgien-dentiste','Chirurgienne-dentiste'],physio:'Kinésithérapeute',adminstaff:['Agent administratif','Agente administrative'],accountant:'Comptable',it:['Informaticien','Informaticienne'],driver:['Chauffeur','Chauffeuse'],cleaner:['Agent d’entretien','Agente d’entretien'],security:['Agent de sécurité','Agente de sécurité']},
+specialty:{gastro:'Gastro-entérologie et hépatologie',oncology:'Oncologie',surgery:'Chirurgie générale',urology:'Chirurgie générale et urologique',anesthesia:'Anesthésie, réanimation et urgences',thoracic:'Chirurgie abdominale et thoracique',obgyn:'Gynécologie-obstétrique',radiology:'Radiologie et imagerie médicale',digestive:'Chirurgie générale et digestive',cardiology:'Cardiologie',internal:'Médecine interne',endocrine:'Diabétologie et endocrinologie',pathology:'Anatomie pathologique',pulmonology:'Pneumologie'}};
+FR.profession=FR.position;
+/* The forms the office uses. en: printed in Latin letters; fr: in French. The Word layout of each is in lib/letter-docx.js. */
 const LETTERS={
 certificate:{l:['វិញ្ញាបនបត្ររដ្ឋបាល','Administrative certificate (Khmer)'],d:['បញ្ជាក់ថាជាមន្ត្រីបម្រើការងារ ចាប់ពីថ្ងៃចូលធ្វើការ','Confirms the person works here, with the start date'],code:'វប.មហម',f:['name','gender','dob','nationality','pob','address','specialty','position','startDate']},
 confirmation:{l:['លិខិតបញ្ជាក់','Confirmation letter with salary (Khmer)'],d:['មានរូបថត ថ្ងៃចូលបម្រើការងារ និងប្រាក់បៀវត្ស','With photo, start date and salary'],code:'លបជ.មហម',photo:1,f:['name','gender','dob','nationality','pob','address','startDate','specialty','position','salary']},
-english:{l:['វិញ្ញាបនបត្ររដ្ឋបាល (អង់គ្លេស)','Certification of Administration (English)'],d:['ជាភាសាអង់គ្លេស មានរូបថត','In English, with photo'],code:'CA.LMH',photo:1,en:1,f:['name','gender','dob','nationality','pob','address','specialty','officerId','position']}};
+english:{l:['វិញ្ញាបនបត្ររដ្ឋបាល (អង់គ្លេស)','Certification of Administration (English)'],d:['ជាភាសាអង់គ្លេស មានរូបថត','In English, with photo'],code:'CA.LMH',photo:1,en:1,f:['name','gender','dob','nationality','pob','address','specialty','officerId','position']},
+french:{l:['វិញ្ញាបនបត្ររដ្ឋបាល (បារាំង)','Certificat d’administration (French)'],d:['ជាភាសាបារាំង មានរូបថត','In French, with photo'],code:'CA.LMH',photo:1,en:1,fr:1,f:['name','gender','dob','nationality','pob','address','specialty','position']}};
 const PROV={'ភ្នំពេញ':'Phnom Penh','បន្ទាយមានជ័យ':'Banteay Meanchey','បាត់ដំបង':'Battambang','កំពង់ចាម':'Kampong Cham','កំពង់ឆ្នាំង':'Kampong Chhnang','កំពង់ស្ពឺ':'Kampong Speu','កំពង់ធំ':'Kampong Thom','កំពត':'Kampot','កណ្តាល':'Kandal','កណ្ដាល':'Kandal','កោះកុង':'Koh Kong','ក្រចេះ':'Kratie','មណ្ឌលគិរី':'Mondulkiri','ព្រះវិហារ':'Preah Vihear','ព្រៃវែង':'Prey Veng','ពោធិ៍សាត់':'Pursat','រតនគិរី':'Ratanakiri','សៀមរាប':'Siem Reap','ព្រះសីហនុ':'Preah Sihanouk','ស្ទឹងត្រែង':'Stung Treng','ស្វាយរៀង':'Svay Rieng','តាកែវ':'Takeo','ឧត្តរមានជ័យ':'Oddar Meanchey','កែប':'Kep','ប៉ៃលិន':'Pailin','ត្បូងឃ្មុំ':'Tboung Khmum'};
 const office={list:[],taken:[],form:null,text:'',kind:''};
 const hasPhoto=r=>!!(r.photo||r.hasPhoto);
@@ -669,16 +676,18 @@ function eraOf(day){
 const eraUnsure=day=>{const x=(day||nowDay()).slice(5);return x>='04-10'&&x<='05-31'};
 const plus3=day=>{const [y,m,d]=day.split('-').map(Number),last=new Date(Date.UTC(y,m+3,0)).getUTCDate();return new Date(Date.UTC(y,m+2,Math.min(d,last))).toISOString().slice(0,10)};
 const letterNo=x=>{const n=x.seq?String(x.seq).padStart(3,'0'):'......',y=String(x.year).slice(-2);return LETTERS[x.kind].en?`${n}/${y} ${LETTERS[x.kind].code}`:`${khN(n)}/${khN(y)} ${LETTERS[x.kind].code}`};
-const nextSeq=(kind,year)=>Math.max(0,...[...office.list,...office.taken].filter(x=>x.kind===kind&&x.year===year).map(x=>x.seq||0))+1;
+/** Letters with the same code (the English and French certificates) share one series of numbers. */
+const nextSeq=(kind,year)=>Math.max(0,...[...office.list,...office.taken].filter(x=>LETTERS[x.kind].code===LETTERS[kind].code&&x.year===year).map(x=>x.seq||0))+1;
 async function loadLetters(){const j=await api('letters');office.list=j.letters;office.taken=j.taken}
 function letterData(r,kind){
-  const en=LETTERS[kind].en,F2=r.gender==='F',o=(n,v)=>{const x=findOpt(n,v);return x?x[en?2:1]:''};
+  const {en,fr}=LETTERS[kind],F2=r.gender==='F',o=(n,v)=>{if(fr){const w=FR[n][v]||'';return Array.isArray(w)?w[F2?1:0]:w}const x=findOpt(n,v);return x?x[en?2:1]:''};
   const own=!LEAD.includes(r.position)&&!NON_MEDICAL.includes(r.position)?r.position:'';
   const nat=(r.nationality||'').trim();
-  const d={title:en?(F2?'Mrs':'Mr'):(F2?'លោកស្រី':'លោក'),name:en?nameEn(r).toUpperCase():((r.lastKh||'')+' '+(r.firstKh||'')).trim(),gender:o('gender',r.gender),dob:r.dob||'',
-    nationality:en?(/^(ខ្មែរ|កម្ពុជា|khmer|cambodian?)$/i.test(nat)?'Cambodian':latin(nat)):nat,
+  const doc=['doctor','specialist'].includes(r.position)||['doctor','specialist'].includes(r.profession)||!!r.specialty;
+  const d={title:fr?(doc?'Docteur':F2?'Madame':'Monsieur'):en?(F2?'Mrs':'Mr'):(F2?'លោកស្រី':'លោក'),name:en?nameEn(r).toUpperCase():((r.lastKh||'')+' '+(r.firstKh||'')).trim(),gender:o('gender',r.gender),dob:r.dob||'',
+    nationality:en?(/^(ខ្មែរ|កម្ពុជា|khmer|cambodian?)$/i.test(nat)?(fr?'Cambodgienne':'Cambodian'):fr?'':latin(nat)):nat,
     pob:en?(PROV[(r.pobProvince||'').replace(/^(រាជធានី|ខេត្ត)/,'').trim()]||latin(r.pobProvince)||latin(r.pob)):placeKh(r,'pob'),address:en?latin(r.address):placeKh(r,'addr'),
-    startDate:r.startDate||'',specialty:o('specialty',r.specialty)||(en?latin(r.techLevel):r.techLevel)||o('profession',r.profession||own)||'',position:o('position',r.position),salary:'',officerId:r.civilId||'',lunarDay:'',lunarMonth:'',era:''};
+    startDate:r.startDate||'',specialty:o('specialty',r.specialty)||(fr?'':en?latin(r.techLevel):r.techLevel)||o('profession',r.profession||own)||'',position:o('position',r.position),salary:'',officerId:r.civilId||'',lunarDay:'',lunarMonth:'',era:''};
   // what the record does not hold (for example the address in English) comes from this person's last letter of the same kind; never the salary
   const last=office.list.find(x=>x.kind===kind&&x.staffId===r.id);
   if(last)for(const k of LETTERS[kind].f)if(!d[k]&&k!=='salary')d[k]=last.data[k]||'';
@@ -718,7 +727,7 @@ function letterForm(){
    ${K.en?'':`${input(F('lunarDay','ថ្ងៃតាមចន្ទគតិ (ឧ. ពុធ ១៣កើត)','Lunar day (e.g. ពុធ ១៣កើត)'),d.lunarDay)}${input(F('lunarMonth','ខែតាមចន្ទគតិ (ឧ. មិគសិរ)','Lunar month (e.g. មិគសិរ)'),d.lunarMonth)}${input(F('era','ឆ្នាំខ្មែរ','Khmer year'),d.era)}`}</div>
    <p class="sub" id="ltEra" style="color:var(--acc)"${!K.en&&eraUnsure(f.signDate)?'':' hidden'}>⚠ ${esc(T(['ឆ្នាំខ្មែរ និង ព.ស. ប្តូរនៅខែមេសា-ឧសភា។ សូមពិនិត្យឆ្នាំខ្មែរមុនបោះពុម្ព។','The Khmer year and B.E. change in April and May. Check the Khmer year before printing.']))}</p>
    <h2 style="margin-top:22px">${esc(T(['ព័ត៌មានលើលិខិត','Details on the letter']))}</h2><p class="sub" style="margin:0 0 12px">${esc(T(['បំពេញពីកំណត់ត្រាបុគ្គលិក។ ការកែនៅទីនេះប្តូរតែលិខិតនេះប៉ុណ្ណោះ។','Filled from the staff record. Changes here affect only this letter.']))}</p>
-   <div class="fields">${input(F('title','ងារ','Title','sel',K.en?'titleEn':'titleKh'),d.title)}${K.f.map(k=>input(LF[k],d[k])).join('')}</div>
+   <div class="fields">${input(F('title','ងារ','Title','sel',K.fr?'titleFr':K.en?'titleEn':'titleKh'),d.title)}${K.f.map(k=>input(LF[k],d[k])).join('')}</div>
    ${K.photo?`<label style="display:flex;gap:10px;align-items:center;margin-top:16px;font-size:15px;color:var(--ink)"><input type="checkbox" id="ltPhoto" style="width:20px;min-height:20px;flex:none"${f.withPhoto?' checked':''}${r&&hasPhoto(r)?'':' disabled'}> ${esc(r&&hasPhoto(r)?T(['បោះពុម្ពរូបថតពីកំណត់ត្រា (បើមិនធីក ទុកប្រអប់ទទេសម្រាប់បិទរូបថត)','Print the photo from the record (untick to leave the box empty for a glued photo)']):T(['គ្មានរូបថតក្នុងកំណត់ត្រា ប្រអប់នឹងទុកទទេ','No photo in the record, so the box stays empty']))}</label>`:''}
    <p class="sub" id="ltMiss" style="margin-top:14px"></p>
    <div class="bar2"><button type="button" class="pri" data-act="ltsave">${esc(T(['រក្សាទុក និងទាញយក Word','Save and download Word']))}</button></div>`:`<p class="empty">${esc(T(['ជ្រើសបុគ្គលិក ដើម្បីបំពេញលិខិត','Choose a staff member to fill in the letter']))}</p>`}</div>`;
